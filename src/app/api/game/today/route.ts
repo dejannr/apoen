@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { resolvePlayIdentity } from '@/server/guest-play';
 import { belgradeDate, monthBounds } from '@/server/calendar';
@@ -5,6 +6,13 @@ import { db } from '@/server/db';
 import { attemptSnapshot } from '@/server/game';
 
 export const dynamic = 'force-dynamic';
+
+function puzzleRevealOrder(userId: string, dailySetId: string) {
+  return Array.from({ length: 8 }, (_, index) => ({
+    index,
+    key: createHash('sha256').update(`${userId}:${dailySetId}:${index}`).digest('hex'),
+  })).sort((a, b) => a.key.localeCompare(b.key)).map(({ index }) => index);
+}
 
 async function loadToday(userId: string, day: string, year: number, month: number) {
   return db.season.findFirst({
@@ -91,6 +99,7 @@ async function getTodayResponse(request?: Request) {
     puzzle: set?.puzzle ? {
       imageUrl: `/api/assets/${set.puzzle.assetId}`,
       revealedCount,
+      revealOrder: puzzleRevealOrder(userId, set.id),
       guessUsed: Boolean(puzzleGuess),
       result: puzzleGuess ? { correct: puzzleGuess.isCorrect, reward: puzzleGuess.reward, revealedCount: puzzleGuess.revealedCount } : null,
     } : null,

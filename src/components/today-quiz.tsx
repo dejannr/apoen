@@ -7,7 +7,7 @@ import { ensurePlaySession, guestHeaders } from '@/client/guest-session';
 import { gameModeLabel } from '@/domain/game-copy';
 
 type Challenge = { id: string; position: number; title: string; mode: string; category: string; status: string; attemptId: string | null; reward: number | null; jokerUsed?: boolean };
-type Puzzle = { imageUrl: string; revealedCount: number; guessUsed: boolean; result: null | { correct: boolean; reward: number; revealedCount: number } };
+type Puzzle = { imageUrl: string; revealedCount: number; revealOrder: number[]; guessUsed: boolean; result: null | { correct: boolean; reward: number; revealedCount: number } };
 type Today = { playDate: string; state: string; activeAttemptId: string | null; halves: { half: number; challenges: Challenge[] }[]; joker: { position: number | null; used: boolean }; puzzle: Puzzle | null };
 type Phase = 'loading' | 'briefing' | 'starting' | 'halftime' | 'error' | 'complete' | 'unavailable';
 const money = new Intl.NumberFormat('sr-Latn-RS');
@@ -97,11 +97,12 @@ export default function TodayQuiz() {
   function puzzlePanel() {
     if (!puzzle || puzzle.result?.correct || (puzzle.revealedCount === 0 && !puzzle.guessUsed)) return null;
     const revealed = puzzle.result?.correct ? 8 : puzzle.revealedCount;
+    const revealedTiles = new Set(puzzle.revealOrder.slice(0, revealed));
     const reward = puzzleRewards[Math.min(puzzle.revealedCount, 8)];
     return <section className="picture-puzzle panel" aria-label="Dnevna slika-zagonetka">
       <div><p className="eyebrow">DNEVNA SLIKA · {puzzle.revealedCount}/8 DELOVA</p><h2>Pogodi šta je na slici</h2><p>{puzzle.guessUsed ? 'Dnevni pokušaj je iskorišćen.' : `Jedan pokušaj · nagrada sada: ${money.format(reward)} RSD`}</p></div>
       {!puzzle.result?.correct && <div className="puzzle-image" style={{ backgroundImage: `url("${puzzle.imageUrl}")` }} role="img" aria-label={`Slika prekrivena delovima, ${revealed} od 8 otkriveno`}>
-        {Array.from({ length: 8 }, (_, index) => <span key={index} className={index < revealed ? 'puzzle-tile revealed' : 'puzzle-tile'} aria-hidden="true" />)}
+        {Array.from({ length: 8 }, (_, index) => <span key={index} className={revealedTiles.has(index) ? 'puzzle-tile revealed' : 'puzzle-tile'} aria-hidden="true" />)}
       </div>}
       {puzzle.result && <p className="puzzle-feedback" role="status">{puzzle.result.correct ? `Tačan odgovor · ${money.format(puzzle.result.reward)} RSD` : 'Odgovor nije tačan. Sutra stiže nova slika.'}</p>}
       {!puzzle.guessUsed && <form className="puzzle-guess" onSubmit={(event) => { event.preventDefault(); void submitGuess(); }}><label htmlFor="puzzle-guess">Tvoj odgovor</label><input id="puzzle-guess" value={guess} onChange={(event) => setGuess(event.target.value)} maxLength={80} autoComplete="off"/><button className="button secondary" disabled={sendingGuess || !guess.trim()}>{sendingGuess ? 'Proveravam…' : 'Pogodi'}</button></form>}
@@ -121,9 +122,8 @@ export default function TodayQuiz() {
     {phase === 'starting' && <section className="panel"><p className="eyebrow">{challenge && gameModeLabel(challenge.mode)}</p><h1>Spremi se…</h1></section>}
     {phase === 'halftime' && <section className="panel halftime-card">
       <p className="eyebrow">{playDate} · PAUZA</p><h1>Rezultati prvog poluvremena</h1><div className="halftime-results">{resultRows(halfResults)}</div>
-      <div className="halftime-total"><span>Ukupno osvojeno</span><strong>{money.format(halfTotal)} RSD</strong></div><p>Drugo poluvreme počinje pitanjem broj 5.</p>
-      {nextChallenge && <div className="next-question"><p className="eyebrow">SLEDEĆE · {nextChallenge.position}. PITANJE · {nextChallenge.category}</p><h2>{gameModeLabel(nextChallenge.mode)}</h2><p>{nextChallenge.title}</p>{joker.position === nextChallenge.position ? <p className="joker-active">Džoker je aktiviran za ovo pitanje · nagrada se isplaćuje u dve iste novčanice.</p> : joker.used || joker.position ? <p>Džoker je već potrošen za današnji kviz.</p> : <button className="button secondary" onClick={() => void activateJoker()} disabled={savingJoker}>{savingJoker ? 'Aktiviram…' : 'Aktiviraj džoker za ovo pitanje · 2×'}</button>}{jokerMessage&&<p role="alert">{jokerMessage}</p>}<button className="button" onClick={() => void beginChallenge(nextChallenge)}>Nastavi na pitanje 5 →</button></div>}
-      {puzzlePanel()}
+      <div className="halftime-total"><span>Ukupno osvojeno</span><strong>{money.format(halfTotal)} RSD</strong></div>
+      {nextChallenge && <button className="button" onClick={() => setPhase('briefing')}>Nastavi →</button>}
     </section>}
     {phase === 'error' && <section className="panel"><h1>Kviz nije mogao da se pokrene</h1><p role="alert">{error}</p><button className="button" onClick={() => window.location.reload()}>Pokušaj ponovo</button></section>}
     {phase === 'unavailable' && <section className="panel"><h1> Današnji kviz još nije dostupan</h1><p>Novi dnevni set još nije objavljen.</p></section>}

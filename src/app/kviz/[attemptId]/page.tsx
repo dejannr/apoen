@@ -8,7 +8,7 @@ import { attemptReasonLabel, gameModeLabel } from '@/domain/game-copy';
 
 const money = new Intl.NumberFormat('sr-Latn-RS');
 type ReviewOption = { id: string; label: string; value?: string | null; position?: number; correctPosition?: number };
-type Review = { mode: string; explanation: string; details: { selected?: ReviewOption[]; correct?: ReviewOption[]; total?: string; target?: string | null; unit?: string | null; allCorrect?: boolean; comparisons?: { id: string; label: string; value: string | null; chosen: string; correct: string; wasCorrect: boolean }[]; referenceLabel?: string; referenceValue?: string | null; direction?: string } };
+type Review = { mode: string; details: { selected?: ReviewOption[]; correct?: ReviewOption[]; total?: string; target?: string | null; unit?: string | null; allCorrect?: boolean; comparisons?: { id: string; label: string; value: string | null; chosen: string; correct: string; wasCorrect: boolean }[]; referenceLabel?: string; referenceValue?: string | null; direction?: string } };
 
 type Snapshot = {
   attemptId: string;
@@ -159,15 +159,11 @@ export default function AttemptPage({ params }: { params: Promise<{ attemptId: s
   const displayedOptions = snapshot.options.filter((option) => mode !== 'ORDER' || !snapshot.acceptedOptionIds.includes(option.id));
   const comparisons = details?.comparisons ?? [];
   const resultAmount = snapshot.result?.reward ?? 0;
-  const resultMessage = mode === 'EDGE'
-    ? resultAmount > 0 ? 'Dobar pogodak — vidi zbir i cilj ispod.' : 'Ovaj put zbir je bio van cilja.'
-    : snapshot.result?.reason === 'WRONG' || (mode === 'CONFIDENCE' && snapshot.result?.reason === 'SUBMITTED' && !details?.allCorrect)
-      ? 'Nije tačno.'
-      : snapshot.result?.reason === 'TIMEOUT' ? 'Vreme je isteklo.'
-        : snapshot.result?.reason === 'ABANDONED' ? 'Pitanje je prekinuto.'
-          : snapshot.result?.reason === 'CASHED_OUT' ? 'Uzeo/la si osvojenu nagradu.'
-            : 'Tačno!';
-  const resultTone = mode === 'EDGE' ? (resultAmount > 0 ? 'good' : 'bad') : (['SUBMITTED','MAX_STEPS','CASHED_OUT'].includes(snapshot.result?.reason ?? '') && !(mode === 'CONFIDENCE' && !details?.allCorrect) ? 'good' : 'bad');
+  const reason = snapshot.result?.reason ?? '';
+  const unanswered = reason === 'TIMEOUT' || reason === 'ABANDONED';
+  const isCorrect = mode === 'EDGE' ? resultAmount > 0 : mode === 'CONFIDENCE' ? Boolean(details?.allCorrect) : reason !== 'WRONG' && !unanswered;
+  const resultMessage = unanswered ? 'Bez odgovora' : isCorrect ? 'Tačno' : 'Netačno';
+  const resultTone = unanswered ? '' : isCorrect ? 'good' : 'bad';
   return <main>
     <Link href="/" onClick={finished ? undefined : (event) => { event.preventDefault(); setLeaveDestination('/'); setLeaveWarning(true); }}>← Početna</Link>
     <div className="gamehead"><span>{snapshot.position}. pitanje · {snapshot.title}</span><strong className={!finished && seconds < 10 ? 'urgent' : ''}>{finished ? `${money.format(snapshot.result?.payout ?? resultAmount)} RSD` : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`}</strong></div>
@@ -224,7 +220,6 @@ export default function AttemptPage({ params }: { params: Promise<{ attemptId: s
         <div><strong className="inline-result-title">{resultMessage}</strong><span>Osvojeno: {money.format(snapshot.result?.payout ?? resultAmount)} RSD</span></div>
         {snapshot.result?.jokerUsed && <p className="joker-active">Džoker · nagrada ×2</p>}
         <RewardReveal amount={resultAmount} count={snapshot.result?.jokerUsed ? 2 : 1} />
-        {review?.explanation && <p>{review.explanation}</p>}
         <Link className="button" href="/kviz">{snapshot.position < 8 ? 'Dalje →' : 'Pogledaj konačan rezultat →'}</Link>
       </div>}
     </section>
