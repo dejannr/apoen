@@ -1,6 +1,8 @@
 'use client';
+import IconLink from '@/components/ui/icon-link';
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
+import { ChevronDown } from '@untitledui/icons';
+
 
 type Job = { id: string; jobType: string; status: string; startedAt: string; finishedAt: string | null; details: unknown };
 const jobs = [
@@ -30,13 +32,13 @@ export default function Jobs() {
     await refresh();
   }
   return <main>
-    <Link href="/admin">← Administracija</Link>
+    <IconLink href="/admin">Administracija</IconLink>
     <h1>Lokalni poslovi</h1>
     <section className="panel">
       {jobs.map((job) => <button className="button" key={job.type} onClick={() => void run(job)}>{job.label}</button>)}
       {message && <p role="status">{message}</p>}
-      {rows.map((job) => <details key={job.id}>
-        <summary>{job.jobType} · {job.status} · {new Date(job.startedAt).toLocaleString('sr-Latn-RS')}</summary>
+      {rows.map((job) => <details className="job-disclosure" key={job.id}>
+        <summary>{job.jobType} · {job.status} · {new Date(job.startedAt).toLocaleString('sr-Latn-RS')}<ChevronDown className="ui-icon disclosure-icon" aria-hidden="true" /></summary>
         <pre>{JSON.stringify(job.details, null, 2)}</pre>
       </details>)}
     </section>

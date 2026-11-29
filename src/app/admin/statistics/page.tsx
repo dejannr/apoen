@@ -1,6 +1,7 @@
 'use client';
+import IconLink from '@/components/ui/icon-link';
 
-import Link from 'next/link';
+
 import { useEffect, useState } from 'react';
 import { gameModeLabel } from '@/domain/game-copy';
 
@@ -29,7 +30,7 @@ export default function AdminStatistics() {
   }, []);
 
   return <main>
-    <Link href="/admin">← Administracija</Link>
+    <IconLink href="/admin">Administracija</IconLink>
     <h1>Statistika</h1>
     {error && <p role="alert">{error}</p>}
     {!stats && !error && <p>Učitavanje statistike…</p>}

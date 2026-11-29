@@ -1,4 +1,6 @@
 'use client';
+import IconLink from '@/components/ui/icon-link';
+import { ArrowRight, ChevronDown } from '@untitledui/icons';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -165,12 +167,12 @@ export default function AttemptPage({ params }: { params: Promise<{ attemptId: s
   const resultMessage = unanswered ? 'Bez odgovora' : isCorrect ? 'Tačno' : 'Netačno';
   const resultTone = unanswered ? '' : isCorrect ? 'good' : 'bad';
   return <main>
-    <Link href="/" onClick={finished ? undefined : (event) => { event.preventDefault(); setLeaveDestination('/'); setLeaveWarning(true); }}>← Početna</Link>
+    <IconLink href="/" onClick={finished ? undefined : (event) => { event.preventDefault(); setLeaveDestination('/'); setLeaveWarning(true); }}>Početna</IconLink>
     <div className="gamehead"><span>{snapshot.position}. pitanje · {snapshot.title}</span><strong className={!finished && seconds < 10 ? 'urgent' : ''}>{finished ? `${money.format(snapshot.result?.payout ?? resultAmount)} RSD` : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`}</strong></div>
     <section className={`panel question-card${finished ? ' question-finished' : ''}`}>
       <p className="eyebrow">{gameModeLabel(mode)}{finished ? ' · REZULTAT' : ''}</p>
       <h1 className="gameprompt">{snapshot.prompt}</h1>
-      {!finished && <details className="reward-ladder"><summary>Pregled nagrada</summary><ul>{snapshot.rewardLadder.map((step, index) => <li key={`${step.label}-${index}`}><span>{step.label}</span><strong>{money.format(step.reward)} RSD</strong></li>)}</ul></details>}
+      {!finished && <details className="reward-ladder"><summary>Pregled nagrada<ChevronDown className="ui-icon disclosure-icon" aria-hidden="true" /></summary><ul>{snapshot.rewardLadder.map((step, index) => <li key={`${step.label}-${index}`}><span>{step.label}</span><strong>{money.format(step.reward)} RSD</strong></li>)}</ul></details>}
       {mode === 'EDGE' && <p>{finished ? 'Ciljani zbir' : 'Cilj'}: <strong>{String(config.target)} {String(config.unit ?? '')}</strong></p>}
 
       {finished && mode === 'CONFIDENCE' && <div className="options" aria-label="Odgovori i tačnost">{snapshot.options.map((option) => {
@@ -220,7 +222,7 @@ export default function AttemptPage({ params }: { params: Promise<{ attemptId: s
         <div><strong className="inline-result-title">{resultMessage}</strong><span>Osvojeno: {money.format(snapshot.result?.payout ?? resultAmount)} RSD</span></div>
         {snapshot.result?.jokerUsed && <p className="joker-active">Džoker · nagrada ×2</p>}
         <RewardReveal amount={resultAmount} count={snapshot.result?.jokerUsed ? 2 : 1} />
-        <Link className="button" href="/kviz">{snapshot.position < 8 ? 'Dalje →' : 'Pogledaj konačan rezultat →'}</Link>
+        <Link className="button button-with-icon" href="/kviz">{snapshot.position < 8 ? 'Dalje' : 'Pogledaj konačan rezultat'}<ArrowRight className="ui-icon" aria-hidden="true" /></Link>
       </div>}
     </section>
     {leaveWarning && <div className="leave-backdrop"><section className="leave-dialog" role="dialog" aria-modal="true" aria-labelledby="leave-title">

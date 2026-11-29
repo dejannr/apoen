@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { ArrowLeft } from '@untitledui/icons';
 import { gameModeLabels } from '@/domain/game-copy';
 
 type Mode = 'EDGE' | 'CONFIDENCE' | 'ORDER' | 'HIGH_LOW';
@@ -184,7 +185,7 @@ export default function DayPackageEditor({ initialSetId }: { initialSetId?: stri
   const isComplete = Boolean(assetId && puzzleAnswer.trim() && savedQuestionCount === 8 && !dirty);
 
   return <main className="admin-content">
-    <header className="top"><Link href="/" className="brand">apoen</Link><Link href="/admin/sets">← Svi kvizovi</Link></header>
+    <header className="top"><Link href="/" className="brand">apoen</Link><Link className="icon-link" href="/admin/sets"><ArrowLeft className="ui-icon" aria-hidden="true" />Svi kvizovi</Link></header>
     <p className="eyebrow">ADMINISTRACIJA · DNEVNI KVIZOVI</p>
     <div className="editor-title"><div><h1>{setId ? `Kviz · ${selectedDate || '…'}` : 'Novi kviz'}</h1><p>{setId ? 'Dopuni ovaj dnevni kviz i sačuvaj izmene.' : 'Odaberi datum, pa popuni sve sada ili nastavi kasnije.'}</p></div>{setId && <span className={`completion ${isComplete ? 'complete' : 'incomplete'}`}>{isComplete ? 'Potpun kviz' : 'Nepotpun kviz'}</span>}</div>
     {loading ? <section className="panel"><p>Učitavam kviz…</p></section> : <form className="panel day-package-form" onSubmit={(event) => void submit(event)}>

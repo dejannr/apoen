@@ -1,4 +1,5 @@
 'use client';
+import IconLink from '@/components/ui/icon-link';
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -30,7 +31,7 @@ export default function Register() {
   }
 
   return <main><section className="auth">
-    <Link href="/">← apoen</Link><h1>Napravi nalog</h1>
+    <IconLink href="/">apoen</IconLink><h1>Napravi nalog</h1>
     <form onSubmit={submit}>
       <label>Email<input name="email" type="email" autoComplete="email" required maxLength={254}/></label>
       <label>Nadimak<input name="nickname" autoComplete="nickname" required minLength={3} maxLength={24}/></label>

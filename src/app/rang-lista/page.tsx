@@ -1,4 +1,5 @@
 'use client';
+import IconLink from '@/components/ui/icon-link';
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -38,7 +39,7 @@ export default function Leaderboard() {
   function choosePage(next: number) { setPage(next); setData(null); setError(''); }
 
   return <main>
-    <Link href="/">← Početna</Link>
+    <IconLink href="/">Početna</IconLink>
     <h1>Rang-lista</h1>
     <div className="rank-scopes" role="tablist" aria-label="Obuhvat rang-liste">
       <button role="tab" aria-selected={scope === 'country'} className={scope === 'country' ? 'button' : 'button secondary'} onClick={() => chooseScope('country')}>Cela Srbija</button>
@@ -48,7 +49,7 @@ export default function Leaderboard() {
     {!data && !error && <p>Učitavanje rang-liste…</p>}
     {data && <>
       <p>{data.season ? `${data.season.month}/${data.season.year}` : 'Sezona još nije objavljena'}{scope === 'city' && data.city ? ` · ${data.city}` : ''}</p>
-      {data.requiresCity ? <section className="panel"><h2>Izaberi grad</h2><p>Grad još nije podešen na tvom profilu, pa ne možemo da prikažemo gradsku rang-listu.</p><Link className="button" href="/profil">Podesi grad →</Link></section> : <>
+      {data.requiresCity ? <section className="panel"><h2>Izaberi grad</h2><p>Grad još nije podešen na tvom profilu, pa ne možemo da prikažemo gradsku rang-listu.</p><IconLink className="button" direction="forward" href="/profil">Podesi grad</IconLink></section> : <>
         {data.me && <section className="panel" aria-label="Tvoj plasman">
           <strong>Tvoj plasman: #{data.me.rank}</strong>
           <p>{money.format(data.me.totalAmount)} RSD</p>

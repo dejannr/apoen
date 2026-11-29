@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { ArrowLeft, ArrowRight, Plus } from '@untitledui/icons';
 
 type QuizRow = {
   id: string;
@@ -33,9 +34,9 @@ export default function DailySetTable() {
   const visibleRows = includeCancelled ? rows : rows.filter((row) => row.status !== 'CANCELLED');
 
   return <main className="admin-content">
-    <header className="top"><Link href="/" className="brand">apoen</Link><Link href="/">← Početna</Link></header>
+    <header className="top"><Link href="/" className="brand">apoen</Link><Link className="icon-link" href="/"><ArrowLeft className="ui-icon" aria-hidden="true" />Početna</Link></header>
     <p className="eyebrow">ADMINISTRACIJA · DNEVNI KVIZOVI</p>
-    <div className="admin-list-heading"><div><h1>Svi kvizovi</h1><p>Pregled dnevnih kvizova po datumu i statusu sadržaja.</p></div><Link className="button" href="/admin/sets/new">+ Novi kviz</Link></div>
+    <div className="admin-list-heading"><div><h1>Svi kvizovi</h1><p>Pregled dnevnih kvizova po datumu i statusu sadržaja.</p></div><Link className="button button-with-icon" href="/admin/sets/new"><Plus className="ui-icon" aria-hidden="true" />Novi kviz</Link></div>
     <section className="panel admin-table-panel">
       <div className="admin-table-tools"><span>{visibleRows.length} kvizova</span><label><input type="checkbox" checked={includeCancelled} onChange={(event) => setIncludeCancelled(event.target.checked)} /> Prikaži otkazane</label></div>
       {loading ? <p>Učitavam kvizove…</p> : error ? <p role="alert">{error}</p> : visibleRows.length === 0 ? <div className="admin-empty"><h2>Još nema kvizova</h2><p>Napravi prvi dnevni kviz. Možeš da ga sačuvaš i dopuniš kasnije.</p><Link href="/admin/sets/new" className="button">Napravi prvi kviz</Link></div> : <div className="admin-table-scroll"><table className="admin-quiz-table">
@@ -45,7 +46,7 @@ export default function DailySetTable() {
           <td data-label="Status kviza"><span className={`admin-status admin-status-${row.status.toLowerCase()}`}>{statusLabel[row.status] ?? row.status}</span></td>
           <td data-label="Sadržaj"><span className={row.dailyQuizComplete ? 'completion complete' : 'completion incomplete'}>{row.dailyQuizComplete ? 'Potpun kviz' : 'Nepotpun kviz'}</span></td>
           <td data-label="Pitanja">{row._count.challenges}/8</td>
-          <td className="admin-row-action"><Link href={`/admin/sets/${row.id}`}>{row.status === 'DRAFT' && row.editableAfterToday ? 'Otvori i dopuni →' : 'Pregledaj →'}</Link></td>
+          <td className="admin-row-action"><Link className="icon-link icon-link-end" href={`/admin/sets/${row.id}`}>{row.status === 'DRAFT' && row.editableAfterToday ? 'Otvori i dopuni' : 'Pregledaj'}<ArrowRight className="ui-icon" aria-hidden="true" /></Link></td>
         </tr>)}</tbody>
       </table></div>}
     </section>

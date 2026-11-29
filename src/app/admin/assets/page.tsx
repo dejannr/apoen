@@ -1,6 +1,7 @@
 'use client';
+import IconLink from '@/components/ui/icon-link';
 
-import Link from 'next/link';
+
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
 
@@ -24,7 +25,7 @@ export default function AdminAssets() {
     if (response.ok) { form.reset(); await refresh(); }
   }
   return <main>
-    <Link href="/admin">← Administracija</Link>
+    <IconLink href="/admin">Administracija</IconLink>
     <h1>Slike kolekcije</h1>
     <p>Slike se normalizuju i čuvaju u PostgreSQL-u. Nema javnog pristupa draft assetima.</p>
     <form className="panel" onSubmit={upload}>

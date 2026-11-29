@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { ArrowRight } from '@untitledui/icons';
 import { currentGuestToken, guestHeaders } from '@/client/guest-session';
 
 type Challenge = { position: number; status: string };
@@ -15,15 +16,15 @@ function describeProgress(data: Today): Progress {
   const next = challenges.find((challenge) => challenge.status === 'NOT_STARTED');
 
   if (data.state === 'COMPLETED' || (!next && !active && completed === 8)) {
-    return { heading: 'Današnji kviz je završen · 8/8', description: 'Odgovorio/la si na sva današnja pitanja.', button: 'Pogledaj završetak kviza →' };
+    return { heading: 'Današnji kviz je završen · 8/8', description: 'Odgovorio/la si na sva današnja pitanja.', button: 'Pogledaj završetak kviza' };
   }
   if (active) {
-    return { heading: `Kviz je u toku · pitanje ${active.position} od 8`, description: `Završeno ${completed} od 8 pitanja. Nastavi tamo gde si stao/la.`, button: 'Nastavi kviz →' };
+    return { heading: `Kviz je u toku · pitanje ${active.position} od 8`, description: `Završeno ${completed} od 8 pitanja. Nastavi tamo gde si stao/la.`, button: 'Nastavi kviz' };
   }
   if (completed > 0 && next) {
-    return { heading: `Nastavljaš od pitanja ${next.position} od 8`, description: `Završeno ${completed} od 8 pitanja.`, button: 'Nastavi kviz →' };
+    return { heading: `Nastavljaš od pitanja ${next.position} od 8`, description: `Završeno ${completed} od 8 pitanja.`, button: 'Nastavi kviz' };
   }
-  return { heading: 'Današnji kviz je spreman', description: 'Odigraj osam izazova u dva poluvremena.', button: 'Pokreni današnji kviz →' };
+  return { heading: 'Današnji kviz je spreman', description: 'Odigraj osam izazova u dva poluvremena.', button: 'Pokreni današnji kviz' };
 }
 
 export default function DashboardQuizCard({ available, authenticated }: { available: boolean; authenticated: boolean }) {
@@ -45,6 +46,6 @@ export default function DashboardQuizCard({ available, authenticated }: { availa
   return <section className="panel dashboard-quiz-card">
     <h2>{available ? progress?.heading ?? 'Današnji kviz je spreman' : 'Današnji kviz još nije dostupan'}</h2>
     <p>{available ? progress?.description ?? 'Odigraj osam izazova u dva poluvremena. Tvoj gostujući napredak čuva se do sutra i možeš ga preneti na nalog.' : 'Novi dnevni set još nije objavljen.'}</p>
-    {available && <Link className="button" href="/kviz">{progress?.button ?? 'Pokreni današnji kviz →'}</Link>}
+    {available && <Link className="button button-with-icon" href="/kviz">{progress?.button ?? 'Pokreni današnji kviz'}<ArrowRight className="ui-icon" aria-hidden="true" /></Link>}
   </section>;
 }
