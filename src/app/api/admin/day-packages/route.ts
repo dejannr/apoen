@@ -66,7 +66,7 @@ function questionData(q: z.infer<typeof challengeSchema>) {
     categoryId: q.categoryId,
     publicConfig,
     rewardRules,
-    timeLimitSec: 60,
+    timeLimitSec: ({ EDGE: 120, CONFIDENCE: 90, ORDER: 120, HIGH_LOW: 150 } as const)[q.mode],
     explanation: '',
     sourceRefs: [] as Prisma.InputJsonValue[],
     options,
