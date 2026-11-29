@@ -16,6 +16,14 @@ Skripta ne radi seed automatski. Na praznoj bazi jednom pokreni `npm run db:seed
 
 U pripremljenoj lokalnoj bazi početni admin je `admin@example.test` sa lozinkom `LocalAdmin-2026!Change`. Promeni vrednost `SEED_ADMIN_PASSWORD` u `.env` pre ponovnog seed-a; idempotentni seed ne prepisuje već postojeće lozinke. Seed sadrži pilot pitanja za lokalnu proveru, ne finalno urednički sadržaj.
 
+Administratorski pristup koristi postojeće polje `users.role` (`PLAYER` ili `ADMIN`), ne posebno boolean polje. Da dodeliš pristup postojećem nalogu direktno u PostgreSQL-u, izvrši:
+
+```sql
+UPDATE users SET role = 'ADMIN' WHERE email = 'ime@example.com';
+```
+
+Posle toga se korisnik odjavi i ponovo prijavi. Za uklanjanje pristupa postavi `role = 'PLAYER'`.
+
 Nemoj usmeriti migraciju na bazu koja sadrži podatke koje želiš da sačuvaš. Razvojna, testna i shadow baza treba da budu odvojene. `.env` sadrži lokalne tajne i nije deo repozitorijuma.
 
 ## Provere
@@ -32,7 +40,7 @@ Za seed u testnu bazu, postavi `DATABASE_URL` na `TEST_DATABASE_URL`, pa izvrši
 
 ## Unos i objava sadržaja
 
-Sadržaj prvo kreiraj kao draft. Administrator kroz `/admin/assets` upravlja slikama koje se čuvaju u bazi, a kroz `/admin/sets` pravi sezonu sa proizvoljnim tier pragovima, dnevni draft i izazove u jednom od četiri formata. Polja konfiguracije, nagrada i opcija su JSON; sandbox pregled simulira nagrade i timeout bez pravljenja pokušaja ili upisa u banku. `/admin/categories` uređuje oblasti, `/admin/statistics` prikazuje rezultate, a budući neodigrani set može da se otkaže. Admin API i lokalni CLI dele servis za validaciju i objavu. Objavljen sadržaj i slike zaključavaju PostgreSQL okidači.
+Sadržaj prvo kreiraj kao draft. U `/admin/sets` administrator vidi dnevne kvizove u tabeli, njihov status i potpunost, pa može da napravi novi kviz ili nastavi budući draft. Nacrt može da se sačuva sa delimično popunjenim pitanjima; za objavu su potrebni slika i svih osam validnih pitanja. Današnji i raniji kvizovi su samo za pregled, a otkazani su sakriveni dok se ne uključe u filteru. Pravila nagrada, pozicije i poluvremena generišu se automatski. `/admin/categories` uređuje oblasti. Admin API i lokalni CLI dele servis za validaciju i objavu. Objavljen sadržaj i slike zaključavaju PostgreSQL okidači.
 
 Direktan unos draft redova kroz pgAdmin/SQL je podržan. Za objavu koristi administratorski panel ili CLI; nemoj ručno menjati `status` objavljenog sadržaja.
 

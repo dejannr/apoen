@@ -21,10 +21,10 @@ export default async function DashboardHome({ user }: { user: { id: string; name
     <main>
     <header className="top">
       <Link href="/" className="brand">apoen</Link>
-      {user?.role === 'ADMIN' && <nav aria-label="Glavna navigacija"><Link href="/admin">Admin</Link></nav>}
       {user ? <details className="account-menu">
         <summary>{user.name || 'Moj nalog'}</summary>
         <div className="account-dropdown">
+          {user.role === 'ADMIN' && <Link href="/admin/sets">Administracija</Link>}
           <Link href="/profil">Profil</Link>
           <SignOut />
         </div>

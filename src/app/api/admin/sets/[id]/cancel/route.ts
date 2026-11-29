@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { adminIdentity } from '@/server/admin';
 import { db } from '@/server/db';
 import { sameOrigin } from '@/server/http';
+import { isFutureBelgradeDate } from '@/server/calendar';
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!sameOrigin(request)) return NextResponse.json({ error: 'INVALID_ORIGIN' }, { status: 403 });
@@ -12,7 +13,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   try {
     const cancelled = await db.$transaction(async (tx) => {
       const set = await tx.dailySet.findUnique({ where: { id }, select: { id: true, status: true, playDate: true } });
-      if (!set || set.status !== 'PUBLISHED') throw new Error('SET_NOT_CANCELLABLE');
+      if (!set || set.status !== 'PUBLISHED' || !isFutureBelgradeDate(set.playDate)) throw new Error('SET_NOT_CANCELLABLE');
       const attempts = await tx.attempt.count({ where: { challenge: { dailySetId: id } } });
       if (attempts) throw new Error('SET_HAS_ATTEMPTS');
       const updated = await tx.dailySet.update({ where: { id }, data: { status: 'CANCELLED' } });
