@@ -39,7 +39,6 @@ export default function Leaderboard() {
   function choosePage(next: number) { setPage(next); setData(null); setError(''); }
 
   return <main>
-    <IconLink href="/">Početna</IconLink>
     <h1>Rang-lista</h1>
     <div className="rank-scopes" role="tablist" aria-label="Obuhvat rang-liste">
       <button role="tab" aria-selected={scope === 'country'} className={scope === 'country' ? 'button' : 'button secondary'} onClick={() => chooseScope('country')}>Cela Srbija</button>

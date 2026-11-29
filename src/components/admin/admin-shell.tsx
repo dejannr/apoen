@@ -10,6 +10,7 @@ import {
   Settings01,
   Users01,
 } from '@untitledui/icons';
+import ThemeToggle from '@/components/theme-toggle';
 
 const navigation = [
   { href: '/admin/sets', label: 'Dnevni kvizovi', Icon: Calendar },
@@ -37,7 +38,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       <Link href="/" className="admin-home-link"><Home02 className="ui-icon" aria-hidden="true" />Nazad u apoen</Link>
     </aside>
     <div className="admin-workspace">
-      <header className="admin-topbar"><span>Administracija</span><Link href="/">Otvori aplikaciju <Home02 className="ui-icon" aria-hidden="true" /></Link></header>
+      <header className="admin-topbar"><span>Administracija</span><div className="admin-topbar-actions"><ThemeToggle /><Link href="/">Otvori aplikaciju <Home02 className="ui-icon" aria-hidden="true" /></Link></div></header>
       {children}
     </div>
   </div>;

@@ -1,4 +1,3 @@
-import IconLink from '@/components/ui/icon-link';
 import DenominationImage from '@/components/denomination-image';
 import { getServerSession } from 'next-auth';
 import { redirect } from 'next/navigation';
@@ -33,7 +32,6 @@ export default async function Bank() {
   const totalNotes = notes.reduce((sum, note) => sum + note._count._all, 0);
 
   return <main>
-    <IconLink href="/">Početna</IconLink>
     <h1>Moja banka</h1>
     <p className="eyebrow">VIRTUELNI DINARI · {month}/{year}</p>
     <div className="banktotal">{money.format(total?.totalAmount ?? 0)} <span>RSD</span></div>

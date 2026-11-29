@@ -1,5 +1,4 @@
 'use client';
-import IconLink from '@/components/ui/icon-link';
 import { ArrowRight, ChevronDown } from '@untitledui/icons';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -167,7 +166,6 @@ export default function AttemptPage({ params }: { params: Promise<{ attemptId: s
   const resultMessage = unanswered ? 'Bez odgovora' : isCorrect ? 'Tačno' : 'Netačno';
   const resultTone = unanswered ? '' : isCorrect ? 'good' : 'bad';
   return <main>
-    <IconLink href="/" onClick={finished ? undefined : (event) => { event.preventDefault(); setLeaveDestination('/'); setLeaveWarning(true); }}>Početna</IconLink>
     <div className="gamehead"><span>{snapshot.position}. pitanje · {snapshot.title}</span><strong className={!finished && seconds < 10 ? 'urgent' : ''}>{finished ? `${money.format(snapshot.result?.payout ?? resultAmount)} RSD` : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`}</strong></div>
     <section className={`panel question-card${finished ? ' question-finished' : ''}`}>
       <p className="eyebrow">{gameModeLabel(mode)}{finished ? ' · REZULTAT' : ''}</p>

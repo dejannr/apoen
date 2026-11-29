@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth';
 import { ArrowUpRight, ChevronDown, Coins01, Home02, Image01, Settings01, Trophy01, User01 } from '@untitledui/icons';
 import { authOptions } from '@/server/auth';
 import SignOut from '@/components/sign-out';
+import ThemeToggle from '@/components/theme-toggle';
 
 export default async function SiteChrome({ children }: { children: React.ReactNode }) {
   const session = await getServerSession(authOptions);
@@ -19,14 +20,17 @@ export default async function SiteChrome({ children }: { children: React.ReactNo
         <Link href="/kolekcija" className="site-nav-link"><Image01 className="ui-icon" aria-hidden="true" />Kolekcija</Link>
         <Link href="/rang-lista" className="site-nav-link"><Trophy01 className="ui-icon" aria-hidden="true" />Rang-lista</Link>
       </nav>
-      {user ? <details className="account-menu site-account-menu">
-        <summary><span className="account-avatar" aria-hidden="true">{(user.name || 'I').slice(0, 1).toLocaleUpperCase('sr-Latn')}</span><span className="account-name">{user.name || 'Moj nalog'}</span><ChevronDown className="ui-icon account-chevron" aria-hidden="true" /></summary>
-        <div className="account-dropdown">
-          {user.role === 'ADMIN' && <Link href="/admin/sets"><Settings01 className="ui-icon" aria-hidden="true" />Administracija</Link>}
-          <Link href="/profil"><User01 className="ui-icon" aria-hidden="true" />Profil</Link>
-          <SignOut />
-        </div>
-      </details> : <div className="site-auth-links"><Link href="/login" className="site-login">Prijava</Link><Link href="/register" className="site-register">Napravi nalog<ArrowUpRight className="ui-icon" aria-hidden="true" /></Link></div>}
+      <div className="site-header-actions">
+        {user ? <details className="account-menu site-account-menu">
+          <summary><span className="account-avatar" aria-hidden="true">{(user.name || 'I').slice(0, 1).toLocaleUpperCase('sr-Latn')}</span><span className="account-name">{user.name || 'Moj nalog'}</span><ChevronDown className="ui-icon account-chevron" aria-hidden="true" /></summary>
+          <div className="account-dropdown">
+            {user.role === 'ADMIN' && <Link href="/admin/sets"><Settings01 className="ui-icon" aria-hidden="true" />Administracija</Link>}
+            <Link href="/profil"><User01 className="ui-icon" aria-hidden="true" />Profil</Link>
+            <SignOut />
+          </div>
+        </details> : <div className="site-auth-links"><Link href="/login" className="site-login">Prijava</Link><Link href="/register" className="site-register">Napravi nalog<ArrowUpRight className="ui-icon" aria-hidden="true" /></Link></div>}
+        <ThemeToggle />
+      </div>
     </header>
 
     <div className="site-content">{children}</div>
