@@ -8,6 +8,17 @@ import { currentGuestToken, guestHeaders } from '@/client/guest-session';
 type Challenge = { position: number; status: string };
 type Today = { state: string; halves: { challenges: Challenge[] }[] };
 type Progress = { heading: string; description: string; button: string };
+let todayRequest: Promise<Today | null> | null = null;
+
+function fetchToday() {
+  if (!todayRequest) {
+    todayRequest = fetch('/api/game/today', { headers: guestHeaders(), cache: 'no-store' })
+      .then(async (response) => response.ok ? await response.json() as Today : null)
+      .catch(() => null)
+      .finally(() => { todayRequest = null; });
+  }
+  return todayRequest;
+}
 
 function describeProgress(data: Today): Progress {
   const challenges = data.halves.flatMap((half) => half.challenges).sort((a, b) => a.position - b.position);
@@ -28,18 +39,19 @@ function describeProgress(data: Today): Progress {
 }
 
 export default function DashboardQuizCard({ available, authenticated }: { available: boolean; authenticated: boolean }) {
-  const [progress, setProgress] = useState<Progress>();
+  const [progress, setProgress] = useState<Progress | null>(authenticated ? {
+    heading: 'Učitavam tvoj napredak…',
+    description: 'Proveravam stanje tvog dnevnog kviza.',
+    button: 'Otvori današnji kviz',
+  } : null);
 
   useEffect(() => {
     if (!available || (!authenticated && !currentGuestToken())) return;
     let current = true;
-    void fetch('/api/game/today', { headers: guestHeaders(), cache: 'no-store' })
-      .then(async (response) => {
-        if (!response.ok) return null;
-        return await response.json() as Today;
-      })
-      .then((data) => { if (current && data) setProgress(describeProgress(data)); })
-      .catch(() => undefined);
+    void fetchToday().then((data) => {
+      if (!current) return;
+      setProgress(data ? describeProgress(data) : null);
+    });
     return () => { current = false; };
   }, [available, authenticated]);
 
