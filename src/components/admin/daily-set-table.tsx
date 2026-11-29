@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, Plus } from '@untitledui/icons';
+import { ArrowRight, Plus } from '@untitledui/icons';
 
 type QuizRow = {
   id: string;
@@ -34,7 +34,6 @@ export default function DailySetTable() {
   const visibleRows = includeCancelled ? rows : rows.filter((row) => row.status !== 'CANCELLED');
 
   return <main className="admin-content">
-    <header className="top"><Link href="/" className="brand">apoen</Link><Link className="icon-link" href="/"><ArrowLeft className="ui-icon" aria-hidden="true" />Početna</Link></header>
     <p className="eyebrow">ADMINISTRACIJA · DNEVNI KVIZOVI</p>
     <div className="admin-list-heading"><div><h1>Svi kvizovi</h1><p>Pregled dnevnih kvizova po datumu i statusu sadržaja.</p></div><Link className="button button-with-icon" href="/admin/sets/new"><Plus className="ui-icon" aria-hidden="true" />Novi kviz</Link></div>
     <section className="panel admin-table-panel">

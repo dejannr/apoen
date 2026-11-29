@@ -1,12 +1,10 @@
 'use client';
-import IconLink from '@/components/ui/icon-link';
-
-import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowRight } from '@untitledui/icons';
 import { ensurePlaySession, guestHeaders } from '@/client/guest-session';
 import { gameModeLabel } from '@/domain/game-copy';
+import RewardReveal from '@/components/reward-reveal';
 
 type Challenge = { id: string; position: number; title: string; mode: string; category: string; status: string; attemptId: string | null; reward: number | null; jokerUsed?: boolean };
 type Puzzle = { imageUrl: string; revealedCount: number; revealOrder: number[]; guessUsed: boolean; result: null | { correct: boolean; reward: number; revealedCount: number } };
@@ -82,7 +80,7 @@ export default function TodayQuiz() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error === 'GUESS_ALREADY_USED' ? 'Današnji pokušaj je već iskorišćen.' : 'Pokušaj trenutno nije moguće sačuvati.');
       setPuzzle({ ...puzzle, guessUsed: true, result });
-      setGuessMessage(result.correct ? `Tačno! Osvojio/la si ${money.format(result.reward)} RSD.` : 'Nije tačno. Dnevni pokušaj je iskorišćen.');
+      setGuessMessage('');
     } catch (reason) { setGuessMessage((reason as Error).message); }
     finally { setSendingGuess(false); }
   }
@@ -97,30 +95,60 @@ export default function TodayQuiz() {
   const resultRows = (results: Challenge[]) => results.map((result) => <article className="halftime-row" key={result.id}><span>{result.position}. pitanje · {result.title}{result.jokerUsed ? ' · džoker 2×' : ''}</span><strong>{money.format(result.reward ?? 0)} RSD</strong></article>);
 
   function puzzlePanel() {
-    if (!puzzle || puzzle.result?.correct || (puzzle.revealedCount === 0 && !puzzle.guessUsed)) return null;
-    const revealed = puzzle.result?.correct ? 8 : puzzle.revealedCount;
+    if (!puzzle) return null;
+    if (puzzle.result?.correct) return <section className="puzzle-success-card" aria-live="polite" aria-label="Nagrada za pogođenu sliku">
+      <div><p className="eyebrow">SLIKA POGOĐENA</p><h2>Osvojio/la si {money.format(puzzle.result.reward)} RSD</h2><p>Novčanica je dodata u tvoju današnju banku.</p></div>
+      <RewardReveal amount={puzzle.result.reward} />
+    </section>;
+    if (puzzle.revealedCount === 0 && !puzzle.guessUsed) return null;
+    const revealed = puzzle.revealedCount;
     const revealedTiles = new Set(puzzle.revealOrder.slice(0, revealed));
     const reward = puzzleRewards[Math.min(puzzle.revealedCount, 8)];
-    return <section className="picture-puzzle panel" aria-label="Dnevna slika-zagonetka">
-      <div><p className="eyebrow">DNEVNA SLIKA · {puzzle.revealedCount}/8 DELOVA</p><h2>Pogodi šta je na slici</h2><p>{puzzle.guessUsed ? 'Dnevni pokušaj je iskorišćen.' : `Jedan pokušaj · nagrada sada: ${money.format(reward)} RSD`}</p></div>
-      {!puzzle.result?.correct && <div className="puzzle-image" style={{ backgroundImage: `url("${puzzle.imageUrl}")` }} role="img" aria-label={`Slika prekrivena delovima, ${revealed} od 8 otkriveno`}>
-        {Array.from({ length: 8 }, (_, index) => <span key={index} className={revealedTiles.has(index) ? 'puzzle-tile revealed' : 'puzzle-tile'} aria-hidden="true" />)}
-      </div>}
-      {puzzle.result && <p className="puzzle-feedback" role="status">{puzzle.result.correct ? `Tačan odgovor · ${money.format(puzzle.result.reward)} RSD` : 'Odgovor nije tačan. Sutra stiže nova slika.'}</p>}
-      {!puzzle.guessUsed && <form className="puzzle-guess" onSubmit={(event) => { event.preventDefault(); void submitGuess(); }}><label htmlFor="puzzle-guess">Tvoj odgovor</label><input id="puzzle-guess" value={guess} onChange={(event) => setGuess(event.target.value)} maxLength={80} autoComplete="off"/><button className="button secondary" disabled={sendingGuess || !guess.trim()}>{sendingGuess ? 'Proveravam…' : 'Pogodi'}</button></form>}
-      {guessMessage && <p role="status">{guessMessage}</p>}
+    return <section className="picture-puzzle panel" aria-labelledby="puzzle-title">
+      <header className="puzzle-card-heading">
+        <div><p className="eyebrow">SLIKA DANA</p><h2 id="puzzle-title">Pogodi šta je na slici</h2></div>
+        <span className="puzzle-progress">{puzzle.revealedCount} od 8 delova otkriveno</span>
+      </header>
+        <div className="puzzle-card-body">
+        <div className="puzzle-image" role="img" aria-label={`Slika prekrivena delovima, ${revealed} od 8 otkriveno`}>
+          {Array.from({ length: 8 }, (_, index) => <span
+            key={index}
+            className="puzzle-piece"
+            style={{
+              backgroundImage: `url("${puzzle.imageUrl}")`,
+              backgroundPosition: `${(index % 4) * 100 / 3}% ${Math.floor(index / 4) * 100}%`,
+            }}
+            aria-hidden="true"
+          ><i className={revealedTiles.has(index) ? 'puzzle-tile revealed' : 'puzzle-tile'} /></span>)}
+        </div>
+        <div className="puzzle-card-details">
+          {puzzle.guessUsed ? <span className="puzzle-attempt-status">Dnevni pokušaj je iskorišćen</span> : <p className="puzzle-reward-hint">Jedan pokušaj · nagrada sada: <strong>{money.format(reward)} RSD</strong></p>}
+          {puzzle.result && <p className="puzzle-feedback" role="status">Odgovor nije tačan. Nova slika stiže sutra.</p>}
+          {!puzzle.guessUsed && <form className="puzzle-guess" onSubmit={(event) => { event.preventDefault(); void submitGuess(); }}><label htmlFor="puzzle-guess">Tvoj odgovor</label><input id="puzzle-guess" value={guess} onChange={(event) => setGuess(event.target.value)} maxLength={80} autoComplete="off"/><button className="button secondary" disabled={sendingGuess || !guess.trim()}>{sendingGuess ? 'Proveravam…' : 'Pogodi'}</button></form>}
+          {guessMessage && <p className="puzzle-error" role="alert">{guessMessage}</p>}
+        </div>
+      </div>
     </section>;
   }
 
   return <main className="quiz-flow">
-    <IconLink href="/">Početna</IconLink>
     {phase === 'loading' && <section className="panel"><h1>Pripremamo današnji kviz…</h1></section>}
-    {phase === 'briefing' && challenge && <section className="panel quiz-intro" aria-live="polite">
-      <p className="eyebrow">SLEDEĆE · {challenge.position}. PITANJE · {challenge.category}</p><h1>{gameModeLabel(challenge.mode)}</h1><p>{challenge.title}</p>
-      {joker.position === challenge.position ? <p className="joker-active">Džoker je aktiviran za ovo pitanje · osvojićeš dve iste novčanice.</p> : joker.used || joker.position ? <p>Džoker je već potrošen za današnji kviz.</p> : <button className="button secondary" onClick={() => void activateJoker()} disabled={savingJoker}>{savingJoker ? 'Aktiviram…' : 'Aktiviraj džoker za ovo pitanje · 2× iste novčanice'}</button>}{jokerMessage&&<p role="alert">{jokerMessage}</p>}
-      <button className="button button-with-icon" onClick={() => void beginChallenge(challenge)}>Započni {challenge.position}. pitanje<ArrowRight className="ui-icon" aria-hidden="true" /></button>
+    {phase === 'briefing' && challenge && <div className="quiz-briefing-layout" aria-live="polite">
+      <section className="panel quiz-intro" aria-labelledby="next-question-title">
+        <div className="quiz-intro-heading">
+          <div><p className="eyebrow">SLEDEĆE PITANJE</p><h1 id="next-question-title">{gameModeLabel(challenge.mode)}</h1><p className="quiz-challenge-title">{challenge.title}</p></div>
+          <div className="quiz-meta-pills"><span className="quiz-step-pill">PITANJE {challenge.position} / 8</span><span className="quiz-category-pill">{challenge.category}</span></div>
+        </div>
+        <div className="quiz-intro-footer">
+          <div className="joker-status-area">
+            {joker.position === challenge.position ? <p className="joker-notice active">Džoker je aktiviran · nagrada se udvostručuje</p> : joker.used || joker.position ? <p className="joker-notice used">Džoker je već potrošen za današnji kviz</p> : <button className="button secondary joker-button" onClick={() => void activateJoker()} disabled={savingJoker}>{savingJoker ? 'Aktiviram džoker…' : 'Aktiviraj džoker · nagrada 2×'}</button>}
+            {jokerMessage && <p className="joker-error" role="alert">{jokerMessage}</p>}
+          </div>
+          <button className="button button-with-icon quiz-start-button" onClick={() => void beginChallenge(challenge)}>{puzzle?.result?.correct ? `Dalje · pitanje ${challenge.position}` : `Započni ${challenge.position}. pitanje`}<ArrowRight className="ui-icon" aria-hidden="true" /></button>
+        </div>
+      </section>
       {puzzlePanel()}
-    </section>}
+    </div>}
     {phase === 'starting' && <section className="panel"><p className="eyebrow">{challenge && gameModeLabel(challenge.mode)}</p><h1>Spremi se…</h1></section>}
     {phase === 'halftime' && <section className="panel halftime-card">
       <p className="eyebrow">{playDate} · PAUZA</p><h1>Rezultati prvog poluvremena</h1><div className="halftime-results">{resultRows(halfResults)}</div>
@@ -132,7 +160,7 @@ export default function TodayQuiz() {
     {phase === 'complete' && <section className="panel halftime-card">
       <p className="eyebrow">{playDate} · KONAČNI REZULTAT</p><h1>Rezultati današnjeg kviza</h1><div className="halftime-results"><h2>Prvo poluvreme</h2>{resultRows(firstHalfResults)}<div className="halftime-total"><span>Zbir prvog poluvremena</span><strong>{money.format(firstHalfTotal)} RSD</strong></div></div>
       <div className="halftime-results"><h2>Drugo poluvreme</h2>{resultRows(secondHalfResults)}<div className="halftime-total"><span>Zbir drugog poluvremena</span><strong>{money.format(secondHalfTotal)} RSD</strong></div></div><div className="halftime-total final-total"><span>Ukupno osvojeno u kvizu</span><strong>{money.format(finalTotal)} RSD</strong></div>
-      <p>Odgovorio/la si na svih 8 pitanja. Novi kviz stiže sutra.</p>{puzzlePanel()}<div className="halftime-total final-total"><span>Ukupno osvojeno danas{puzzleTotal ? ` · uključuje ${money.format(puzzleTotal)} RSD za sliku` : ''}</span><strong>{money.format(finalTotal + puzzleTotal)} RSD</strong></div><IconLink className="button" href="/">Povratak na početnu</IconLink>
+      <p>Odgovorio/la si na svih 8 pitanja. Novi kviz stiže sutra.</p>{puzzlePanel()}<div className="halftime-total final-total"><span>Ukupno osvojeno danas{puzzleTotal ? ` · uključuje ${money.format(puzzleTotal)} RSD za sliku` : ''}</span><strong>{money.format(finalTotal + puzzleTotal)} RSD</strong></div>
     </section>}
     <p className="muted">Gostujući napredak čuva se u ovom pregledaču do sutra. Nakon prijave ili registracije možeš ga preneti na nalog.</p>
   </main>;

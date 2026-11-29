@@ -1,2 +1,26 @@
-import IconLink from '@/components/ui/icon-link';
-import{getServerSession}from'next-auth';import{redirect}from'next/navigation';import{authOptions}from'@/server/auth';import{adminIdentity}from'@/server/admin';import{db}from'@/server/db';export const dynamic='force-dynamic';export default async function Users(){const s=await getServerSession(authOptions);if(!s?.user)redirect('/login');const a=await adminIdentity();if('error'in a)return <main>Pristup odbijen.</main>;const users=await db.user.findMany({where:{isGuest:false},select:{id:true,nickname:true,status:true,role:true,createdAt:true},orderBy:{createdAt:'desc'},take:50});return <main><IconLink href="/admin">Administracija</IconLink><h1>Igrači</h1><section className="panel">{users.map(u=><p key={u.id}>{u.nickname} · {u.role} · {u.status}</p>)}</section></main>}
+import { adminIdentity } from '@/server/admin';
+import { db } from '@/server/db';
+import PlayerDirectory from '@/components/admin/player-directory';
+
+export const dynamic = 'force-dynamic';
+
+export default async function AdminUsersPage() {
+  const admin = await adminIdentity();
+  if ('error' in admin) return <main><h1>Pristup odbijen</h1></main>;
+  const players = await db.user.findMany({
+    where: { isGuest: false },
+    select: {
+      id: true,
+      nickname: true,
+      city: true,
+      status: true,
+      role: true,
+      createdAt: true,
+      _count: { select: { attempts: true } },
+    },
+    orderBy: { createdAt: 'desc' },
+    take: 50,
+  });
+
+  return <PlayerDirectory initialPlayers={players} currentAdminId={admin.user.id} />;
+}

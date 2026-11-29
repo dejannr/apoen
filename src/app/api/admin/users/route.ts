@@ -1,2 +1,24 @@
-import{NextResponse}from'next/server';import{z}from'zod';import{db}from'@/server/db';import{adminIdentity}from'@/server/admin';
-export async function GET(req:Request){const a=await adminIdentity();if('error'in a)return NextResponse.json({error:a.error},{status:a.error==='UNAUTHENTICATED'?401:403});const q=new URL(req.url).searchParams.get('q')?.slice(0,80)??'';return NextResponse.json(await db.user.findMany({where:{isGuest:false,...(q?{nickname:{contains:q,mode:'insensitive' as const}}:{})},select:{id:true,nickname:true,status:true,role:true,createdAt:true},orderBy:{createdAt:'desc'},take:50}),{headers:{'Cache-Control':'private, no-store'}})}
+import { NextResponse } from 'next/server';
+import { db } from '@/server/db';
+import { adminIdentity } from '@/server/admin';
+
+export async function GET(request: Request) {
+  const admin = await adminIdentity();
+  if ('error' in admin) return NextResponse.json({ error: admin.error }, { status: admin.error === 'UNAUTHENTICATED' ? 401 : 403 });
+  const query = new URL(request.url).searchParams.get('q')?.slice(0, 80) ?? '';
+  const users = await db.user.findMany({
+    where: { isGuest: false, ...(query ? { nickname: { contains: query, mode: 'insensitive' as const } } : {}) },
+    select: {
+      id: true,
+      nickname: true,
+      city: true,
+      status: true,
+      role: true,
+      createdAt: true,
+      _count: { select: { attempts: true } },
+    },
+    orderBy: { createdAt: 'desc' },
+    take: 50,
+  });
+  return NextResponse.json(users, { headers: { 'Cache-Control': 'private, no-store' } });
+}

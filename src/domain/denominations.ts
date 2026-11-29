@@ -1,1 +1,11 @@
-export const DENOMINATION_PALETTE:Record<number,{base:string;text:string;detail:string}>={10:{base:'#d8bb75',text:'#79572c',detail:'#84915e'},20:{base:'#a9c691',text:'#315c3c',detail:'#d2bb79'},50:{base:'#c5a9d8',text:'#694582',detail:'#d5b980'},100:{base:'#a7c8e9',text:'#315b8a',detail:'#a5ad76'},200:{base:'#d5a09a',text:'#873f43',detail:'#8ca9ca'},500:{base:'#a5cdc1',text:'#356c60',detail:'#d9c17d'},1000:{base:'#e1a3a0',text:'#92393c',detail:'#b4b99b'},2000:{base:'#bfc5a1',text:'#576044',detail:'#d9a55f'},5000:{base:'#bfa8d3',text:'#624783',detail:'#b7c78a'}};
+export const DENOMINATION_IMAGE_PATHS: Record<number, string> = {
+  10: '/images/banknotes/10.png',
+  20: '/images/banknotes/20.png',
+  50: '/images/banknotes/50.png',
+  100: '/images/banknotes/100.png',
+  200: '/images/banknotes/200.png',
+  500: '/images/banknotes/500.png',
+  1000: '/images/banknotes/1000.png',
+  2000: '/images/banknotes/2000.png',
+  5000: '/images/banknotes/5000.png',
+};
