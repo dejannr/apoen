@@ -21,9 +21,9 @@ export default async function DashboardHome({ user }: { user: { id: string; name
     <p className="eyebrow">{today} · DNEVNI KVIZ</p>
     <DashboardQuizCard available={Boolean(set)} authenticated={Boolean(user)} />
     <div className="cards">
-      <Link className="home-card" href="/banka"><span className="home-card-label"><Coins01 className="ui-icon" aria-hidden="true" />MOJA BANKA</span><strong>{user ? `${money(total)} RSD` : 'Otvori banku'}</strong><small>{user ? 'virtuelni dinari' : 'potrebna je prijava'}</small></Link>
-      <Link className="home-card" href="/kolekcija"><span className="home-card-label"><Image01 className="ui-icon" aria-hidden="true" />MOJA KOLEKCIJA</span><strong>{user ? current?.tierName ?? 'Još nema predmeta' : 'Otvori kolekciju'}</strong><small>{user ? season?.collectibleTheme ?? 'Osvojeni predmeti' : 'potrebna je prijava'}</small></Link>
-      <Link className="home-card" href="/rang-lista"><span className="home-card-label"><Trophy01 className="ui-icon" aria-hidden="true" />RANG-LISTA</span><strong>{rank ? `#${rank}` : 'Pogledaj plasman'}</strong><small>{user && season ? 'tvoj mesečni plasman' : 'mesečni plasman igrača'}</small></Link>
+      <Link className="home-card" href="/banka"><span className="home-card-label"><Coins01 className="ui-icon" aria-hidden="true" />MOJA BANKA</span><strong className={!user ? 'home-card-cta' : undefined}>{user ? `${money(total)} RSD` : 'Otvori banku'}</strong><small>{user ? 'virtuelni dinari' : 'potrebna je prijava'}</small></Link>
+      <Link className="home-card" href="/kolekcija"><span className="home-card-label"><Image01 className="ui-icon" aria-hidden="true" />MOJA KOLEKCIJA</span><strong className={!user ? 'home-card-cta' : undefined}>{user ? current?.tierName ?? 'Još nema predmeta' : 'Otvori kolekciju'}</strong><small>{user ? season?.collectibleTheme ?? 'Osvojeni predmeti' : 'potrebna je prijava'}</small></Link>
+      <Link className="home-card" href="/rang-lista"><span className="home-card-label"><Trophy01 className="ui-icon" aria-hidden="true" />RANG-LISTA</span><strong className={!rank ? 'home-card-cta' : undefined}>{rank ? `#${rank}` : 'Pogledaj plasman'}</strong><small>{user && season ? 'tvoj mesečni plasman' : 'mesečni plasman igrača'}</small></Link>
     </div>
     {user && next && <p className="muted">Do nivoa „{next.tierName}” nedostaje {money(next.thresholdAmount - total)} RSD.</p>}
   </main>;
