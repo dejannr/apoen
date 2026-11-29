@@ -53,7 +53,7 @@ export default function TodayQuiz() {
     if (result.state === 'UNAVAILABLE') { setPhase('unavailable'); return; }
     const challenges = result.halves.flatMap((half) => half.challenges).sort((a, b) => a.position - b.position);
     const next = challenges.find((item) => item.status === 'NOT_STARTED');
-    if (result.state === 'BREAK' && next) { setHalfResults(challenges.filter((item) => item.position <= 4)); setNextChallenge(next); setPhase('halftime'); return; }
+    if (result.state === 'BREAK' && next) { setHalfResults(challenges.filter((item) => item.position <= 4)); setChallenge(next); setNextChallenge(next); setPhase('halftime'); return; }
     if (result.state === 'COMPLETED' || !next) { setFinalResults(challenges); setPhase('complete'); return; }
     setChallenge(next); setPhase('briefing');
   }, [router]);
