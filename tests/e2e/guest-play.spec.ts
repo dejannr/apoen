@@ -23,6 +23,7 @@ test('guest progress survives a reload and transfers to a newly registered accou
   const stamp = Date.now();
   await page.getByLabel('Email').fill(`guest-e2e-${stamp}@example.test`);
   await page.getByLabel('Nadimak').fill(`gost${stamp}`);
+  await page.getByLabel('Grad ili opština').selectOption('Novi Sad');
   await page.getByLabel('Lozinka').fill('Local-E2E-Guest-Password-2026!');
   await page.getByRole('button', { name: 'Registracija' }).click();
   await expect(page).toHaveURL('http://localhost:3000/');

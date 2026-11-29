@@ -69,6 +69,8 @@ model User {
   email             String               @unique
   nickname          String
   nicknameKey       String               @unique @map("nickname_key")
+  city              String?
+  cityKey           String?              @map("city_key")
   passwordHash      String               @map("password_hash")
   role              UserRole             @default(PLAYER)
   status            UserStatus           @default(ACTIVE)
@@ -92,6 +94,7 @@ model User {
   audit             AdminAudit[]
 
   @@index([isGuest, guestPlayDate], map: "users_guest_play_date_idx")
+  @@index([cityKey])
   @@map("users")
 }
 

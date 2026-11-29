@@ -95,14 +95,14 @@ export default function TodayQuiz() {
   const resultRows = (results: Challenge[]) => results.map((result) => <article className="halftime-row" key={result.id}><span>{result.position}. pitanje · {result.title}{result.jokerUsed ? ' · džoker 2×' : ''}</span><strong>{money.format(result.reward ?? 0)} RSD</strong></article>);
 
   function puzzlePanel() {
-    if (!puzzle) return null;
+    if (!puzzle || puzzle.result?.correct || (puzzle.revealedCount === 0 && !puzzle.guessUsed)) return null;
     const revealed = puzzle.result?.correct ? 8 : puzzle.revealedCount;
     const reward = puzzleRewards[Math.min(puzzle.revealedCount, 8)];
     return <section className="picture-puzzle panel" aria-label="Dnevna slika-zagonetka">
       <div><p className="eyebrow">DNEVNA SLIKA · {puzzle.revealedCount}/8 DELOVA</p><h2>Pogodi šta je na slici</h2><p>{puzzle.guessUsed ? 'Dnevni pokušaj je iskorišćen.' : `Jedan pokušaj · nagrada sada: ${money.format(reward)} RSD`}</p></div>
-      <div className="puzzle-image" style={{ backgroundImage: `url("${puzzle.imageUrl}")` }} role="img" aria-label={`Slika prekrivena delovima, ${revealed} od 8 otkriveno`}>
+      {!puzzle.result?.correct && <div className="puzzle-image" style={{ backgroundImage: `url("${puzzle.imageUrl}")` }} role="img" aria-label={`Slika prekrivena delovima, ${revealed} od 8 otkriveno`}>
         {Array.from({ length: 8 }, (_, index) => <span key={index} className={index < revealed ? 'puzzle-tile revealed' : 'puzzle-tile'} aria-hidden="true" />)}
-      </div>
+      </div>}
       {puzzle.result && <p className="puzzle-feedback" role="status">{puzzle.result.correct ? `Tačan odgovor · ${money.format(puzzle.result.reward)} RSD` : 'Odgovor nije tačan. Sutra stiže nova slika.'}</p>}
       {!puzzle.guessUsed && <form className="puzzle-guess" onSubmit={(event) => { event.preventDefault(); void submitGuess(); }}><label htmlFor="puzzle-guess">Tvoj odgovor</label><input id="puzzle-guess" value={guess} onChange={(event) => setGuess(event.target.value)} maxLength={80} autoComplete="off"/><button className="button secondary" disabled={sendingGuess || !guess.trim()}>{sendingGuess ? 'Proveravam…' : 'Pogodi'}</button></form>}
       {guessMessage && <p role="status">{guessMessage}</p>}

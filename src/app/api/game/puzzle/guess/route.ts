@@ -31,6 +31,7 @@ export async function POST(request: Request) {
       const active = await tx.attempt.count({ where: { userId: identity.userId, status: 'ACTIVE', challenge: { dailySetId: lockedSet.id } } });
       if (active) throw new Error('QUESTION_ACTIVE');
       const revealed = await tx.attempt.count({ where: { userId: identity.userId, status: { not: 'ACTIVE' }, challenge: { dailySetId: lockedSet.id } } });
+      if (revealed === 0) throw new Error('PUZZLE_NOT_READY');
       const aliases = Array.isArray(puzzle.acceptedAnswers) ? puzzle.acceptedAnswers.filter((v): v is string => typeof v === 'string') : [];
       const correct = [puzzle.answer, ...aliases].map(normalize).includes(normalize(body.data.guess));
       const reward = correct ? rewards[Math.min(revealed, 8)] : 0;
@@ -44,6 +45,6 @@ export async function POST(request: Request) {
     return NextResponse.json(outcome, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     const code = (error as Error).message;
-    return NextResponse.json({ error: code === 'P2002' ? 'GUESS_ALREADY_USED' : code }, { status: code === 'QUESTION_ACTIVE' ? 409 : code === 'GUESS_ALREADY_USED' ? 409 : 422 });
+    return NextResponse.json({ error: code === 'P2002' ? 'GUESS_ALREADY_USED' : code }, { status: ['QUESTION_ACTIVE', 'PUZZLE_NOT_READY', 'GUESS_ALREADY_USED'].includes(code) ? 409 : code === 'NOT_AVAILABLE' ? 404 : 422 });
   }
 }
