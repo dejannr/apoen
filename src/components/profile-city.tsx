@@ -23,9 +23,12 @@ export default function ProfileCity({ city: initialCity }: { city: string | null
     finally { setSaving(false); }
   }
 
-  return <section className="panel">
-    <h2>Gradska rang-lista</h2>
-    {city ? <p>Tvoj grad: <strong>{city}</strong></p> : <><p>Izaberi grad ili opštinu da bi se pojavio/la na gradskoj rang-listi.</p><form onSubmit={submit}><CityField/><button className="button" disabled={saving}>{saving ? 'Čuvam…' : 'Sačuvaj grad'}</button></form></>}
-    {message&&<p role="status">{message}</p>}
+  return <section className="panel profile-city-section">
+    <header className="profile-section-heading">
+      <div><p className="eyebrow">PODEŠAVANJA</p><h2>Gradska rang-lista</h2></div>
+      {city && <span className="profile-count">Podešeno</span>}
+    </header>
+    {city ? <div className="profile-city-value"><span>Tvoj grad</span><strong>{city}</strong></div> : <><p>Izaberi grad ili opštinu da bi se pojavio/la na gradskoj rang-listi.</p><form className="profile-city-form" onSubmit={submit}><CityField/><button className="button" disabled={saving}>{saving ? 'Čuvam…' : 'Sačuvaj grad'}</button></form></>}
+    {message&&<p className="profile-city-message" role="status">{message}</p>}
   </section>;
 }
