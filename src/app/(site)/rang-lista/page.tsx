@@ -1,6 +1,7 @@
 'use client';
 
 import IconLink from '@/components/ui/icon-link';
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 type Scope = 'country' | 'city';
@@ -86,7 +87,7 @@ export default function Leaderboard() {
           {podium.map((row) => <article key={row.nickname} className={`leaderboard-podium-card place-${row.rank}${row.isMe ? ' is-me' : ''}`}>
             <span className="leaderboard-medal">{row.rank === 1 ? '1. MESTO' : row.rank === 2 ? '2. MESTO' : '3. MESTO'}</span>
             <strong className="leaderboard-podium-rank">{row.rank}</strong>
-            <b className="leaderboard-player-name">{row.nickname}{row.isMe && <span>ti</span>}</b>
+            <b className="leaderboard-player-name"><Link className="leaderboard-profile-link" href={`/igrac/${encodeURIComponent(row.nickname)}`}>{row.nickname}</Link>{row.isMe && <span>ti</span>}</b>
             <small>{amount(row.total_amount)}</small>
           </article>)}
         </section>}
@@ -96,7 +97,7 @@ export default function Leaderboard() {
           <ol className="leaderboard-rows" start={data.page === 1 ? 4 : start}>
             {remainingRows.map((row) => <li key={row.nickname} className={row.isMe ? 'is-me' : ''} aria-current={row.isMe ? 'true' : undefined}>
               <span className="leaderboard-row-rank">{row.rank}</span>
-              <span className="leaderboard-row-name">{row.nickname}{row.isMe && <small>TI</small>}</span>
+              <span className="leaderboard-row-name"><Link className="leaderboard-profile-link" href={`/igrac/${encodeURIComponent(row.nickname)}`}>{row.nickname}</Link>{row.isMe && <small>TI</small>}</span>
               <strong>{amount(row.total_amount)}</strong>
             </li>)}
           </ol>
