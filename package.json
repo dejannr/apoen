@@ -18,7 +18,8 @@
     "worker": "tsx scripts/worker.ts",
     "content:validate": "tsx scripts/content-cli.ts validate",
     "content:publish": "tsx scripts/content-cli.ts publish",
-    "content:asset": "tsx scripts/content-cli.ts asset"
+    "content:asset": "tsx scripts/content-cli.ts asset",
+    "db:seed:cities": "tsx prisma/seed-cities.ts"
   },
   "license": "ISC",
   "dependencies": {

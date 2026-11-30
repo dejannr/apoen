@@ -64,6 +64,12 @@ enum ActionKind {
   TIMEOUT
 }
 
+enum CityCoordinateKind {
+  SETTLEMENT
+  MUNICIPAL_CENTER
+  ADMINISTRATIVE_AREA
+}
+
 model User {
   id                String               @id @default(uuid()) @db.Uuid
   email             String               @unique
@@ -96,6 +102,24 @@ model User {
   @@index([isGuest, guestPlayDate], map: "users_guest_play_date_idx")
   @@index([cityKey])
   @@map("users")
+}
+
+model City {
+  id                    String             @id @default(uuid()) @db.Uuid
+  name                  String
+  nameKey               String             @unique @map("name_key")
+  latitude              Decimal            @db.Decimal(9, 6)
+  longitude             Decimal            @db.Decimal(9, 6)
+  coordinateKind        CityCoordinateKind @map("coordinate_kind")
+  coordinateSource      String             @default("GeoNames") @map("coordinate_source")
+  coordinateSourceId    Int?               @map("coordinate_source_id")
+  coordinateSourceName  String?            @map("coordinate_source_name")
+  coordinateFeatureCode String?            @map("coordinate_feature_code")
+  createdAt             DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt             DateTime           @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([name])
+  @@map("cities")
 }
 
 model PasswordResetToken {
