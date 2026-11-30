@@ -1,4 +1,5 @@
 import DenominationImage from '@/components/denomination-image';
+import Link from 'next/link';
 import { getServerSession } from 'next-auth';
 import { redirect } from 'next/navigation';
 import { authOptions } from '@/server/auth';
@@ -17,17 +18,9 @@ export default async function Bank() {
   const { year, month } = monthBounds();
   const userId = (session.user as { id: string }).id;
   const season = await db.season.findFirst({ where: { year, month, status: 'PUBLISHED' } });
-  const [total, notes, history] = await Promise.all([
+  const [total, notes] = await Promise.all([
     season ? db.seasonTotal.findUnique({ where: { userId_seasonId: { userId, seasonId: season.id } } }) : null,
     season ? db.banknote.groupBy({ by: ['denomination'], where: { seasonId: season.id, userId }, _count: { _all: true } }) : [],
-    db.season.findMany({
-      where: { status: 'CLOSED' },
-      orderBy: [{ year: 'desc' }, { month: 'desc' }],
-      include: {
-        totals: { where: { userId } },
-        banknotes: { where: { userId }, select: { denomination: true } },
-      },
-    }),
   ]);
   const totalNotes = notes.reduce((sum, note) => sum + note._count._all, 0);
 
@@ -46,12 +39,6 @@ export default async function Bank() {
         </article>;
       })}
     </div>
-
-    <section className="panel">
-      <h2>Istorija banaka</h2>
-      {history.length ? history.map((seasonHistory) => <p key={seasonHistory.id}>
-        {seasonHistory.month}/{seasonHistory.year} · {money.format(seasonHistory.totals[0]?.totalAmount ?? 0)} RSD · {seasonHistory.banknotes.length} novčanica
-      </p>) : <p>Prethodne sezone pojaviće se ovde po zatvaranju.</p>}
-    </section>
+    <Link href="/banka/istorija" className="bank-history-button">Istorija prethodnih meseci <span aria-hidden="true">→</span></Link>
   </main>;
 }
