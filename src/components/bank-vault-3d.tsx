@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { DENOMINATION_IMAGE_PATHS } from '@/domain/denominations';
@@ -10,6 +10,9 @@ type Pile = { denomination: number; count: number; color: string };
 export default function BankVault3D({ piles }: { piles: Pile[] }) {
   const host = useRef<HTMLDivElement>(null);
   const reset = useRef<() => void>(() => {});
+  const labelsVisibleRef = useRef(false);
+  const applyLabelsVisibility = useRef<(visible: boolean) => void>(() => {});
+  const [labelsVisible, setLabelsVisible] = useState(false);
 
   useEffect(() => {
     const element = host.current;
@@ -70,10 +73,12 @@ export default function BankVault3D({ piles }: { piles: Pile[] }) {
     gridGeometry.setAttribute('position', new THREE.Float32BufferAttribute(gridPoints, 3));
     const gridMaterial = new THREE.LineBasicMaterial({ color: 0x515153, transparent: true, opacity: 0.55 });
     scene.add(new THREE.LineSegments(gridGeometry, gridMaterial));
+    let refreshLabels = () => {};
     const updateTheme = () => {
       const light = document.documentElement.dataset.theme === 'light';
       boardMaterial.color.setHex(light ? 0xe9e8e4 : 0x181819);
       gridMaterial.color.setHex(light ? 0x8d8d8b : 0x515153);
+      refreshLabels();
       invalidate();
     };
     updateTheme();
@@ -99,6 +104,78 @@ export default function BankVault3D({ piles }: { piles: Pile[] }) {
       const remaining = total % 40;
       return fullRounds * 10 + Math.min(10, Math.max(0, remaining - stackIndex * 10));
     };
+    const numberFormat = new Intl.NumberFormat('sr-Latn-RS');
+    const noteWord = (count: number) => {
+      const lastTwo = count % 100;
+      if (lastTwo >= 11 && lastTwo <= 14) return 'novčanica';
+      const last = count % 10;
+      return last === 1 ? 'novčanica' : last >= 2 && last <= 4 ? 'novčanice' : 'novčanica';
+    };
+    const labelDrawers: Array<() => void> = [];
+    const labelGroups: THREE.Group[] = [];
+    refreshLabels = () => labelDrawers.forEach(draw => draw());
+    const addFloatingLabel = (x: number, z: number, y: number, denomination: number, count: number, color: string) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 640;
+      canvas.height = 176;
+      const context = canvas.getContext('2d');
+      if (!context) return;
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      textures.push(texture);
+      const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false, toneMapped: false });
+      const sprite = new THREE.Sprite(material);
+      sprite.position.set(x, y, z);
+      sprite.scale.set(2.25, 0.62, 1);
+      sprite.renderOrder = 5;
+      const labelGroup = new THREE.Group();
+      labelGroup.add(sprite);
+      const lineGeometry = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(x, Math.max(0.04, y - 0.32), z),
+        new THREE.Vector3(x, Math.max(0.04, y - 0.71), z),
+      ]);
+      const lineMaterial = new THREE.LineDashedMaterial({ color, dashSize: 0.075, gapSize: 0.055, transparent: true, opacity: 0.9 });
+      const line = new THREE.Line(lineGeometry, lineMaterial);
+      line.computeLineDistances();
+      line.renderOrder = 4;
+      labelGroup.add(line);
+      labelGroup.visible = labelsVisibleRef.current;
+      scene.add(labelGroup);
+      labelGroups.push(labelGroup);
+      const draw = () => {
+        const light = document.documentElement.dataset.theme === 'light';
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        context.beginPath();
+        context.roundRect(8, 8, 624, 160, 34);
+        context.fillStyle = light ? 'rgba(248,247,242,0.55)' : 'rgba(19,21,25,0.4)';
+        context.fill();
+        context.lineWidth = 4;
+        context.strokeStyle = color;
+        context.globalAlpha = 0.82;
+        context.stroke();
+        context.globalAlpha = 1;
+        context.textAlign = 'center';
+        context.textBaseline = 'middle';
+        context.font = '750 43px system-ui, -apple-system, sans-serif';
+        context.fillStyle = light ? '#191a1c' : '#f5f3ee';
+        const denominationText = `${numberFormat.format(denomination)} RSD`;
+        const denominationWidth = context.measureText(denominationText).width;
+        const groupWidth = denominationWidth + 42;
+        const groupStart = (canvas.width - groupWidth) / 2;
+        context.beginPath();
+        context.arc(groupStart + 13, 58, 13, 0, Math.PI * 2);
+        context.fillStyle = color;
+        context.fill();
+        context.fillStyle = light ? '#191a1c' : '#f5f3ee';
+        context.fillText(denominationText, groupStart + 42 + denominationWidth / 2, 58);
+        context.font = '500 27px system-ui, -apple-system, sans-serif';
+        context.fillStyle = light ? '#55585c' : '#d0d0d2';
+        context.fillText(`${numberFormat.format(count)} ${noteWord(count)} · ${numberFormat.format(denomination * count)} RSD`, canvas.width / 2, 119);
+        texture.needsUpdate = true;
+      };
+      labelDrawers.push(draw);
+      draw();
+    };
     const addEmptyNoteOutline = (x: number, z: number, color: string) => {
       const radius = Math.min(0.045, stackDepth * 0.08);
       const shape = new THREE.Shape();
@@ -120,6 +197,9 @@ export default function BankVault3D({ piles }: { piles: Pile[] }) {
     piles.forEach(({ denomination, count, color }, i) => {
       const x = (i % 3 - 1) * (noteWidth + noteGap);
       const z = (Math.floor(i / 3) - 1) * (noteDepth + noteGap);
+      const tallestStack = Math.max(...stackOffsets.map((_, stackIndex) => stackCountFor(count, stackIndex)));
+      const tallestStackHeight = Math.min(1.6, tallestStack * 0.016);
+      addFloatingLabel(x, z, tallestStackHeight + 0.81, denomination, count, color);
       if (!count) {
         stackOffsets.forEach(([offsetX, offsetZ]) => {
           addEmptyNoteOutline(x + offsetX, z + offsetZ, color);
@@ -176,14 +256,19 @@ export default function BankVault3D({ piles }: { piles: Pile[] }) {
       renderer.render(scene, camera);
     };
     invalidate = () => { if (!frame) frame = requestAnimationFrame(render); };
+    applyLabelsVisibility.current = visible => {
+      labelGroups.forEach(group => { group.visible = visible; });
+      invalidate();
+    };
     controls.addEventListener('change', invalidate);
     invalidate();
     return () => {
       alive = false; cancelAnimationFrame(frame); observer.disconnect(); themeObserver.disconnect();
       controls.removeEventListener('change', invalidate); controls.dispose();
+      applyLabelsVisibility.current = () => {};
       renderer.domElement.removeEventListener('keydown', onKeyDown);
       scene.traverse(object => {
-        if (object instanceof THREE.Mesh || object instanceof THREE.Line) {
+        if (object instanceof THREE.Mesh || object instanceof THREE.Line || object instanceof THREE.Sprite) {
           object.geometry.dispose();
           const materials = Array.isArray(object.material) ? object.material : [object.material];
           materials.forEach(material => material.dispose());
@@ -195,7 +280,18 @@ export default function BankVault3D({ piles }: { piles: Pile[] }) {
 
   return <div className="bank-3d-wrapper">
     <div ref={host} className="bank-3d-canvas" aria-label="Trodimenzionalni prikaz kamara novčanica" />
-    <div className="bank-3d-controls"><span>Prevuci ili koristi strelice za rotiranje</span><button type="button" onClick={() => reset.current()}>Početni pogled</button></div>
+    <div className="bank-3d-controls">
+      <span>Prevuci ili koristi strelice za rotiranje</span>
+      <div className="bank-3d-control-actions">
+        <button type="button" aria-pressed={labelsVisible} onClick={() => {
+          const visible = !labelsVisibleRef.current;
+          labelsVisibleRef.current = visible;
+          setLabelsVisible(visible);
+          applyLabelsVisibility.current(visible);
+        }}>{labelsVisible ? 'Sakrij oznake' : 'Prikaži oznake'}</button>
+        <button type="button" onClick={() => reset.current()}>Početni pogled</button>
+      </div>
+    </div>
     <ul className="bank-3d-accessible">{piles.map(p => <li key={p.denomination}>{new Intl.NumberFormat('sr-Latn-RS').format(p.denomination)} RSD: {p.count} novčanica</li>)}</ul>
   </div>;
 }

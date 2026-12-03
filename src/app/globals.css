@@ -150,9 +150,10 @@ body{background:var(--page-bg);color:var(--text);transition:background-color .18
 .bank-3d-canvas{width:100%;height:clamp(380px,52vw,600px);cursor:grab;touch-action:none}
 .bank-3d-canvas:active{cursor:grabbing}.bank-3d-canvas canvas{display:block;width:100%;height:100%}
 .bank-3d-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 18px 16px;color:var(--text-muted);font-size:.83rem}
+.bank-3d-control-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .bank-3d-controls button{padding:8px 12px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface-raised);color:var(--text);font:inherit;cursor:pointer}.bank-3d-controls button:hover{border-color:var(--accent-text)}
 .bank-3d-accessible{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.bank-3d-error{padding:16px;color:var(--text-secondary)}
 [data-unavailable="true"] .bank-3d-canvas{height:auto;padding:20px 20px 4px;cursor:default;touch-action:auto;color:var(--text-secondary)}
 [data-unavailable="true"] .bank-3d-controls{display:none}
 [data-unavailable="true"] .bank-3d-accessible{position:static;width:auto;height:auto;overflow:visible;clip-path:none;white-space:normal;margin:0;padding:8px 20px 20px 40px;color:var(--text)}
-@media(max-width:620px){.bank-3d-canvas{height:360px}.bank-3d-controls{padding:0 12px 12px}}
+@media(max-width:620px){.bank-3d-canvas{height:360px}.bank-3d-controls{padding:0 12px 12px;flex-wrap:wrap}.bank-3d-control-actions{margin-left:auto}}
