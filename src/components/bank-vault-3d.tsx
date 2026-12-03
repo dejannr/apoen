@@ -7,7 +7,7 @@ import { DENOMINATION_IMAGE_PATHS } from '@/domain/denominations';
 
 type Pile = { denomination: number; count: number; color: string };
 
-export default function BankVault3D({ piles }: { piles: Pile[] }) {
+export default function BankVault3D({ piles, preview = false }: { piles: Pile[]; preview?: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const reset = useRef<() => void>(() => {});
   const labelsVisibleRef = useRef(false);
@@ -26,15 +26,16 @@ export default function BankVault3D({ piles }: { piles: Pile[] }) {
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.domElement.tabIndex = 0;
-    renderer.domElement.setAttribute('aria-label', 'Prikaz novčanica. Koristi strelice na tastaturi za rotiranje.');
+    renderer.domElement.tabIndex = preview ? -1 : 0;
+    renderer.domElement.setAttribute('aria-label', preview ? 'Pregled ravni sa složenim novčanicama' : 'Prikaz novčanica. Koristi strelice na tastaturi za rotiranje.');
     element.appendChild(renderer.domElement);
     const scene = new THREE.Scene();
     let frame = 0;
     let invalidate = () => {};
     const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
-    camera.position.set(0, 7.2, 10.8);
+    camera.position.set(0, preview ? 3.8 : 7.2, preview ? 5.8 : 10.8);
     const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enabled = !preview;
     controls.target.set(0, 0.1, 0);
     controls.enablePan = false;
     controls.enableZoom = true;
@@ -60,7 +61,7 @@ export default function BankVault3D({ piles }: { piles: Pile[] }) {
       camera.position.copy(new THREE.Vector3().setFromSpherical(spherical).add(controls.target));
       controls.update();
     };
-    renderer.domElement.addEventListener('keydown', onKeyDown);
+    if (!preview) renderer.domElement.addEventListener('keydown', onKeyDown);
     scene.add(new THREE.HemisphereLight(0xffffff, 0xb0a9a0, 2));
     const boardMaterial = new THREE.MeshStandardMaterial({ color: 0x181819, roughness: 1 });
     const board = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.08, 7.2), boardMaterial);
@@ -243,7 +244,7 @@ export default function BankVault3D({ piles }: { piles: Pile[] }) {
       const width = element.clientWidth, height = element.clientHeight;
       if (!width || !height) return;
       camera.aspect = width / height;
-      camera.fov = width < 600 ? 52 : 35;
+      camera.fov = preview ? 38 : width < 600 ? 52 : 35;
       camera.updateProjectionMatrix();
       renderer.setSize(width, height, false);
       invalidate();
@@ -278,9 +279,9 @@ export default function BankVault3D({ piles }: { piles: Pile[] }) {
     };
   }, [piles]);
 
-  return <div className="bank-3d-wrapper">
+  return <div className={`bank-3d-wrapper${preview ? ' bank-3d-preview' : ''}`}>
     <div ref={host} className="bank-3d-canvas" aria-label="Trodimenzionalni prikaz kamara novčanica" />
-    <div className="bank-3d-controls">
+    {!preview && <div className="bank-3d-controls">
       <span>Prevuci ili koristi strelice za rotiranje</span>
       <div className="bank-3d-control-actions">
         <button type="button" aria-pressed={labelsVisible} onClick={() => {
@@ -291,7 +292,7 @@ export default function BankVault3D({ piles }: { piles: Pile[] }) {
         }}>{labelsVisible ? 'Sakrij oznake' : 'Prikaži oznake'}</button>
         <button type="button" onClick={() => reset.current()}>Početni pogled</button>
       </div>
-    </div>
+    </div>}
     <ul className="bank-3d-accessible">{piles.map(p => <li key={p.denomination}>{new Intl.NumberFormat('sr-Latn-RS').format(p.denomination)} RSD: {p.count} novčanica</li>)}</ul>
   </div>;
 }
