@@ -4,6 +4,7 @@ import { ArrowUpRight, ChevronDown, Coins01, Home02, Image01, Settings01, Trophy
 import { authOptions } from '@/server/auth';
 import SignOut from '@/components/sign-out';
 import ThemeToggle from '@/components/theme-toggle';
+import MobileSiteMenu from '@/components/mobile-site-menu';
 
 export default async function SiteChrome({ children }: { children: React.ReactNode }) {
   const session = await getServerSession(authOptions);
@@ -31,6 +32,7 @@ export default async function SiteChrome({ children }: { children: React.ReactNo
         </details> : <div className="site-auth-links"><Link href="/login" className="site-login">Prijava</Link><Link href="/register" className="site-register">Napravi nalog<ArrowUpRight className="ui-icon" aria-hidden="true" /></Link></div>}
         <ThemeToggle />
       </div>
+      <MobileSiteMenu userName={user?.name} userRole={user?.role} />
     </header>
 
     <div className="site-content">{children}</div>
