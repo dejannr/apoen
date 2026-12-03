@@ -80,28 +80,44 @@ export default function BankVault3D({ piles }: { piles: Pile[] }) {
     const loader = new THREE.TextureLoader();
     const textures: THREE.Texture[] = [];
     let alive = true;
+    const noteWidth = 2.9;
+    const noteDepth = 1.335;
+    const noteGap = 0.38;
+    const stackGap = 0.08;
+    const stackWidth = (noteWidth - stackGap) / 2;
+    const stackDepth = (noteDepth - stackGap) / 2;
+    const stackOffsets = [
+      [-stackWidth / 2 - stackGap / 2, -stackDepth / 2 - stackGap / 2],
+      [ stackWidth / 2 + stackGap / 2, -stackDepth / 2 - stackGap / 2],
+      [-stackWidth / 2 - stackGap / 2,  stackDepth / 2 + stackGap / 2],
+      [ stackWidth / 2 + stackGap / 2,  stackDepth / 2 + stackGap / 2],
+    ] as const;
+    const stackCountFor = (total: number, stackIndex: number) => {
+      const fullRounds = Math.floor(total / 40);
+      const remaining = total % 40;
+      return fullRounds * 10 + Math.min(10, Math.max(0, remaining - stackIndex * 10));
+    };
+    const maxStackHeight = Math.max(0, ...piles.flatMap(pile => stackOffsets.map((_, stackIndex) => Math.min(1.6, stackCountFor(pile.count, stackIndex) * 0.016))));
     piles.forEach(({ denomination, count, color }, i) => {
-      const x = (i % 3 - 1) * 3.48;
-      const z = (Math.floor(i / 3) - 1) * 2.28;
+      const x = (i % 3 - 1) * (noteWidth + noteGap);
+      const z = (Math.floor(i / 3) - 1) * (noteDepth + noteGap);
       if (!count) {
-        const plane = new THREE.PlaneGeometry(2.9, 1.34);
-        const outline = new THREE.EdgesGeometry(plane);
-        plane.dispose();
-        const empty = new THREE.LineSegments(outline, new THREE.LineBasicMaterial({ color: 0x626262, transparent: true, opacity: 0.45 }));
-        empty.rotation.x = -Math.PI / 2;
-        empty.position.set(x, 0.01, z);
-        scene.add(empty);
+        stackOffsets.forEach(([offsetX, offsetZ]) => {
+          const plane = new THREE.PlaneGeometry(stackWidth, stackDepth);
+          const outline = new THREE.EdgesGeometry(plane);
+          plane.dispose();
+          const empty = new THREE.LineSegments(outline, new THREE.LineBasicMaterial({ color: 0x626262, transparent: true, opacity: 0.45 }));
+          empty.rotation.x = -Math.PI / 2;
+          empty.position.set(x + offsetX, 0.01, z + offsetZ);
+          scene.add(empty);
+        });
         return;
       }
-      const height = Math.min(0.8, Math.max(0.045, count * 0.008));
-      const group = new THREE.Group();
-      group.position.set(x, 0, z);
-      group.rotation.y = [0.05, -0.06, 0.03][i % 3];
       const paper = document.createElement('canvas');
       paper.width = 4; paper.height = 128;
       const ctx = paper.getContext('2d')!;
       ctx.fillStyle = color; ctx.fillRect(0, 0, 4, 128);
-      const visibleLayers = Math.min(count, 32);
+      const visibleLayers = Math.min(Math.max(...stackOffsets.map((_, stackIndex) => stackCountFor(count, stackIndex))), 32);
       for (let layer = 1; layer < visibleLayers; layer++) {
         const y = Math.round(layer * 128 / visibleLayers);
         ctx.fillStyle = 'rgba(255,255,255,.65)'; ctx.fillRect(0, y, 4, 1);
@@ -118,10 +134,14 @@ export default function BankVault3D({ piles }: { piles: Pile[] }) {
       texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
       textures.push(texture);
       face.map = texture;
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(2.9, height, 1.335), [side, side, face, side, side, side]);
-      mesh.position.y = height / 2 + 0.01;
-      group.add(mesh);
-      scene.add(group);
+      stackOffsets.forEach(([offsetX, offsetZ], stackIndex) => {
+        const stackCount = stackCountFor(count, stackIndex);
+        if (stackCount === 0) return;
+        const height = Math.min(1.6, stackCount * 0.016);
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(stackWidth, height, stackDepth), [side, side, face, side, side, side]);
+        mesh.position.set(x + offsetX, height / 2 + 0.01, z + offsetZ);
+        scene.add(mesh);
+      });
     });
     const resize = () => {
       const width = element.clientWidth, height = element.clientHeight;
@@ -140,7 +160,7 @@ export default function BankVault3D({ piles }: { piles: Pile[] }) {
       controls.update();
       camera.updateMatrixWorld();
       let requiredTangent = 0;
-      for (const x of [-5.4, 5.4]) for (const y of [0, 0.81]) for (const z of [-3.6, 3.6]) {
+      for (const x of [-5.4, 5.4]) for (const y of [0, Math.max(0.81, maxStackHeight + 0.01)]) for (const z of [-3.6, 3.6]) {
         corner.set(x, y, z).applyMatrix4(camera.matrixWorldInverse);
         const depth = -corner.z;
         if (depth > 0) requiredTangent = Math.max(requiredTangent, Math.abs(corner.y) / depth, Math.abs(corner.x) / (depth * camera.aspect));
