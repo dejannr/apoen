@@ -1,8 +1,7 @@
-import DenominationImage from '@/components/denomination-image';
+import BankVault3D from '@/components/bank-vault-3d';
 import Link from 'next/link';
 import { getServerSession } from 'next-auth';
 import { redirect } from 'next/navigation';
-import type { CSSProperties } from 'react';
 import { authOptions } from '@/server/auth';
 import { db } from '@/server/db';
 import { monthBounds } from '@/server/calendar';
@@ -22,15 +21,6 @@ const denominationColors: Record<number, string> = {
   2000: '#8aa341',
   5000: '#70539a',
 };
-
-function noteWord(count: number) {
-  const lastTwo = count % 100;
-  const last = count % 10;
-  if (lastTwo >= 11 && lastTwo <= 14) return 'novčanica';
-  if (last === 1) return 'novčanica';
-  if (last >= 2 && last <= 4) return 'novčanice';
-  return 'novčanica';
-}
 
 export default async function Bank() {
   const session = await getServerSession(authOptions);
@@ -70,39 +60,7 @@ export default async function Bank() {
         <p>Svaki apoen ima svoje mesto u sefu.</p>
       </header>
 
-      <div className="banknote-pile-grid">
-        {denominations.map((denomination) => {
-          const count = notesByDenomination.get(denomination) ?? 0;
-          const pileValue = count * denomination;
-          const stackDepth = Math.min(52, Math.max(3, Math.round(count * 0.35)));
-          const stackStyle = {
-            '--stack-depth': `${stackDepth}px`,
-            '--stack-color': denominationColors[denomination],
-          } as CSSProperties;
-
-          return <article className="banknote-pile-card" key={denomination} style={stackStyle}>
-            <header className="banknote-pile-header">
-              <div className="banknote-pile-title"><span aria-hidden="true" /><h3>{money.format(denomination)} RSD</h3></div>
-              <span className="banknote-pile-count">× {money.format(count)}</span>
-            </header>
-
-            <div className={`banknote-pile-stage${count === 0 ? ' is-empty' : ''}`}>
-              {count > 0 ? <div className="banknote-stack-model" role="img" aria-label={`Kamara od ${money.format(count)} ${noteWord(count)}, apoen ${money.format(denomination)} dinara. Prikazano je lice novčanice i obojene bočne ivice.`}>
-                <div className="banknote-stack-front-edge" aria-hidden="true" />
-                <div className="banknote-stack-right-edge" aria-hidden="true" />
-                <div className="banknote-stack-top">
-                  <DenominationImage amount={denomination} alt={`Lice novčanice od ${money.format(denomination)} dinara`} sizes="(max-width: 560px) 84vw, (max-width: 900px) 39vw, 27vw" />
-                </div>
-              </div> : <div className="banknote-pile-empty"><span aria-hidden="true" /><small>Nema novčanica ovog apoena</small></div>}
-            </div>
-
-            <footer className="banknote-pile-footer">
-              <span>Vrednost kamare</span>
-              <strong>{money.format(pileValue)} <small>RSD</small></strong>
-            </footer>
-          </article>;
-        })}
-      </div>
+      <BankVault3D piles={denominations.map(denomination => ({ denomination, count: notesByDenomination.get(denomination) ?? 0, color: denominationColors[denomination] }))} />
     </section>
 
     <Link href="/banka/istorija" className="bank-history-button">Istorija prethodnih meseci <span aria-hidden="true">→</span></Link>

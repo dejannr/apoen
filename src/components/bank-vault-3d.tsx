@@ -1,0 +1,176 @@
+'use client';
+
+import { useEffect, useRef } from 'react';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { DENOMINATION_IMAGE_PATHS } from '@/domain/denominations';
+
+type Pile = { denomination: number; count: number; color: string };
+
+export default function BankVault3D({ piles }: { piles: Pile[] }) {
+  const host = useRef<HTMLDivElement>(null);
+  const reset = useRef<() => void>(() => {});
+
+  useEffect(() => {
+    const element = host.current;
+    if (!element) return;
+    let renderer: THREE.WebGLRenderer;
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); }
+    catch {
+      element.textContent = '3D prikaz nije dostupan u ovom pregledaču. Tvoje novčanice:';
+      element.parentElement?.setAttribute('data-unavailable', 'true');
+      return () => { element.textContent = ''; element.parentElement?.removeAttribute('data-unavailable'); };
+    }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.domElement.tabIndex = 0;
+    renderer.domElement.setAttribute('aria-label', 'Prikaz novčanica. Koristi strelice na tastaturi za rotiranje.');
+    element.appendChild(renderer.domElement);
+    const scene = new THREE.Scene();
+    let frame = 0;
+    let invalidate = () => {};
+    const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
+    camera.position.set(0, 8.7, 12.7);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 0.1, 0);
+    controls.enablePan = false;
+    controls.enableZoom = false;
+    controls.enableDamping = true;
+    controls.minPolarAngle = 0.2;
+    controls.maxPolarAngle = Math.PI / 2 - 0.08;
+    controls.update();
+    controls.saveState();
+    reset.current = () => controls.reset();
+    const onKeyDown = (event: KeyboardEvent) => {
+      const offsets: Record<string, [number, number]> = {
+        ArrowLeft: [-0.16, 0], ArrowRight: [0.16, 0],
+        ArrowUp: [0, -0.12], ArrowDown: [0, 0.12],
+      };
+      const offset = offsets[event.key];
+      if (!offset) return;
+      event.preventDefault();
+      const spherical = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+      spherical.theta += offset[0];
+      spherical.phi = THREE.MathUtils.clamp(spherical.phi + offset[1], controls.minPolarAngle, controls.maxPolarAngle);
+      camera.position.copy(new THREE.Vector3().setFromSpherical(spherical).add(controls.target));
+      controls.update();
+    };
+    renderer.domElement.addEventListener('keydown', onKeyDown);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xb0a9a0, 2));
+    const boardMaterial = new THREE.MeshStandardMaterial({ color: 0x181819, roughness: 1 });
+    const board = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.08, 7.2), boardMaterial);
+    board.position.y = -0.05;
+    scene.add(board);
+    const gridPoints: number[] = [];
+    for (let x = -5.25; x <= 5.25; x += 0.5) gridPoints.push(x, 0, -3.5, x, 0, 3.5);
+    for (let z = -3.5; z <= 3.5; z += 0.5) gridPoints.push(-5.25, 0, z, 5.25, 0, z);
+    const gridGeometry = new THREE.BufferGeometry();
+    gridGeometry.setAttribute('position', new THREE.Float32BufferAttribute(gridPoints, 3));
+    const gridMaterial = new THREE.LineBasicMaterial({ color: 0x515153, transparent: true, opacity: 0.55 });
+    scene.add(new THREE.LineSegments(gridGeometry, gridMaterial));
+    const updateTheme = () => {
+      const light = document.documentElement.dataset.theme === 'light';
+      boardMaterial.color.setHex(light ? 0xe9e8e4 : 0x181819);
+      gridMaterial.color.setHex(light ? 0x8d8d8b : 0x515153);
+      invalidate();
+    };
+    updateTheme();
+    const themeObserver = new MutationObserver(updateTheme);
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    const loader = new THREE.TextureLoader();
+    const textures: THREE.Texture[] = [];
+    let alive = true;
+    piles.forEach(({ denomination, count, color }, i) => {
+      const x = (i % 3 - 1) * 3.48;
+      const z = (Math.floor(i / 3) - 1) * 2.28;
+      if (!count) {
+        const plane = new THREE.PlaneGeometry(2.9, 1.34);
+        const outline = new THREE.EdgesGeometry(plane);
+        plane.dispose();
+        const empty = new THREE.LineSegments(outline, new THREE.LineBasicMaterial({ color: 0x626262, transparent: true, opacity: 0.45 }));
+        empty.rotation.x = -Math.PI / 2;
+        empty.position.set(x, 0.01, z);
+        scene.add(empty);
+        return;
+      }
+      const height = Math.min(0.8, Math.max(0.045, count * 0.008));
+      const group = new THREE.Group();
+      group.position.set(x, 0, z);
+      group.rotation.y = [0.05, -0.06, 0.03][i % 3];
+      const paper = document.createElement('canvas');
+      paper.width = 4; paper.height = 128;
+      const ctx = paper.getContext('2d')!;
+      ctx.fillStyle = color; ctx.fillRect(0, 0, 4, 128);
+      const visibleLayers = Math.min(count, 32);
+      for (let layer = 1; layer < visibleLayers; layer++) {
+        const y = Math.round(layer * 128 / visibleLayers);
+        ctx.fillStyle = 'rgba(255,255,255,.65)'; ctx.fillRect(0, y, 4, 1);
+        ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(0, y + 1, 4, 1);
+      }
+      const edgeTexture = new THREE.CanvasTexture(paper);
+      edgeTexture.colorSpace = THREE.SRGBColorSpace;
+      textures.push(edgeTexture);
+      const side = new THREE.MeshStandardMaterial({ map: edgeTexture, roughness: 1 });
+      const face = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const imageUrl = `/_next/image?url=${encodeURIComponent(DENOMINATION_IMAGE_PATHS[denomination])}&w=640&q=75`;
+      const texture = loader.load(imageUrl, () => { if (alive) { face.needsUpdate = true; invalidate(); } });
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      textures.push(texture);
+      face.map = texture;
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(2.9, height, 1.335), [side, side, face, side, side, side]);
+      mesh.position.y = height / 2 + 0.01;
+      group.add(mesh);
+      scene.add(group);
+    });
+    const resize = () => {
+      const width = element.clientWidth, height = element.clientHeight;
+      if (!width || !height) return;
+      camera.aspect = width / height;
+      camera.fov = width < 600 ? 52 : 35;
+      camera.updateProjectionMatrix();
+      renderer.setSize(width, height, false);
+      invalidate();
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(element); resize();
+    const corner = new THREE.Vector3();
+    const render = () => {
+      frame = 0;
+      controls.update();
+      camera.updateMatrixWorld();
+      let requiredTangent = 0;
+      for (const x of [-5.4, 5.4]) for (const y of [0, 0.81]) for (const z of [-3.6, 3.6]) {
+        corner.set(x, y, z).applyMatrix4(camera.matrixWorldInverse);
+        const depth = -corner.z;
+        if (depth > 0) requiredTangent = Math.max(requiredTangent, Math.abs(corner.y) / depth, Math.abs(corner.x) / (depth * camera.aspect));
+      }
+      const baseFov = element.clientWidth < 600 ? 52 : 35;
+      const fittedFov = Math.max(baseFov, THREE.MathUtils.radToDeg(2 * Math.atan(requiredTangent * 1.08)));
+      if (Math.abs(camera.fov - fittedFov) > 0.01) { camera.fov = fittedFov; camera.updateProjectionMatrix(); }
+      renderer.render(scene, camera);
+    };
+    invalidate = () => { if (!frame) frame = requestAnimationFrame(render); };
+    controls.addEventListener('change', invalidate);
+    invalidate();
+    return () => {
+      alive = false; cancelAnimationFrame(frame); observer.disconnect(); themeObserver.disconnect();
+      controls.removeEventListener('change', invalidate); controls.dispose();
+      renderer.domElement.removeEventListener('keydown', onKeyDown);
+      scene.traverse(object => {
+        if (object instanceof THREE.Mesh || object instanceof THREE.LineSegments) {
+          object.geometry.dispose();
+          const materials = Array.isArray(object.material) ? object.material : [object.material];
+          materials.forEach(material => material.dispose());
+        }
+      });
+      textures.forEach(texture => texture.dispose()); renderer.dispose(); renderer.domElement.remove(); reset.current = () => {};
+    };
+  }, [piles]);
+
+  return <div className="bank-3d-wrapper">
+    <div ref={host} className="bank-3d-canvas" aria-label="Trodimenzionalni prikaz kamara novčanica" />
+    <div className="bank-3d-controls"><span>Prevuci ili koristi strelice za rotiranje</span><button type="button" onClick={() => reset.current()}>Početni pogled</button></div>
+    <ul className="bank-3d-accessible">{piles.map(p => <li key={p.denomination}>{new Intl.NumberFormat('sr-Latn-RS').format(p.denomination)} RSD: {p.count} novčanica</li>)}</ul>
+  </div>;
+}
