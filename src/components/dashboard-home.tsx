@@ -29,7 +29,6 @@ export default async function DashboardHome({ user }: { user: { id: string; name
   const set = season ? await db.dailySet.findFirst({ where: { seasonId: season.id, playDate: new Date(`${today}T00:00:00.000Z`), status: 'PUBLISHED' }, select: { id: true } }) : null;
 
   return <main>
-    <p className="eyebrow">{today} · DNEVNI KVIZ</p>
     <DashboardQuizCard available={Boolean(set)} authenticated={Boolean(user)} />
     <div className="cards dashboard-cards">
       <Link className="home-card dashboard-bank-card" href="/banka"><span className="home-card-label"><Coins01 className="ui-icon" aria-hidden="true" />MOJA BANKA</span><strong className={!user ? 'home-card-cta' : undefined}>{user ? `${money(total)} RSD` : 'Otvori banku'}</strong><small>{user ? 'virtuelni dinari' : 'potrebna je prijava'}</small><BankVault3D preview piles={denominations.map(denomination => ({ denomination, count: notesByDenomination.get(denomination) ?? 0, color: denominationColors[denomination] }))} /></Link>

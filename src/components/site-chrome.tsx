@@ -39,7 +39,7 @@ export default async function SiteChrome({ children }: { children: React.ReactNo
 
     <footer className="site-footer">
       <div className="site-footer-main">
-        <div className="site-footer-brand-block"><Link href="/" className="site-footer-brand">apoen<span>·</span></Link><p>Dnevni kviz. Znanje koje se isplati.</p></div>
+        <div className="site-footer-brand-block"><Link href="/" className="site-footer-brand"><span className="site-footer-brand-mark" aria-hidden="true">a</span><span className="site-footer-brand-name">apoen</span></Link><p>Dnevni kviz. Znanje koje se isplati.</p></div>
         <nav className="site-footer-links" aria-label="Korisni linkovi">
           <Link href="/">Početna</Link><Link href="/pravila">Pravila igre</Link><Link href="/rang-lista">Rang-lista</Link>
           {user ? <><Link href="/banka">Banka</Link><Link href="/kolekcija">Kolekcija</Link><Link href="/profil">Profil</Link></> : <><Link href="/login">Prijava</Link><Link href="/register">Registracija</Link></>}
