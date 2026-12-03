@@ -30,11 +30,13 @@ export default function BankVault3D({ piles }: { piles: Pile[] }) {
     let frame = 0;
     let invalidate = () => {};
     const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
-    camera.position.set(0, 8.7, 12.7);
+    camera.position.set(0, 7.2, 10.8);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.target.set(0, 0.1, 0);
     controls.enablePan = false;
-    controls.enableZoom = false;
+    controls.enableZoom = true;
+    controls.minDistance = 8;
+    controls.maxDistance = 22;
     controls.enableDamping = true;
     controls.minPolarAngle = 0.2;
     controls.maxPolarAngle = Math.PI / 2 - 0.08;
@@ -97,19 +99,30 @@ export default function BankVault3D({ piles }: { piles: Pile[] }) {
       const remaining = total % 40;
       return fullRounds * 10 + Math.min(10, Math.max(0, remaining - stackIndex * 10));
     };
-    const maxStackHeight = Math.max(0, ...piles.flatMap(pile => stackOffsets.map((_, stackIndex) => Math.min(1.6, stackCountFor(pile.count, stackIndex) * 0.016))));
+    const addEmptyNoteOutline = (x: number, z: number, color: string) => {
+      const radius = Math.min(0.045, stackDepth * 0.08);
+      const shape = new THREE.Shape();
+      shape.moveTo(-stackWidth / 2 + radius, -stackDepth / 2);
+      shape.lineTo(stackWidth / 2 - radius, -stackDepth / 2);
+      shape.absarc(stackWidth / 2 - radius, -stackDepth / 2 + radius, radius, -Math.PI / 2, 0);
+      shape.lineTo(stackWidth / 2, stackDepth / 2 - radius);
+      shape.absarc(stackWidth / 2 - radius, stackDepth / 2 - radius, radius, 0, Math.PI / 2);
+      shape.lineTo(-stackWidth / 2 + radius, stackDepth / 2);
+      shape.absarc(-stackWidth / 2 + radius, stackDepth / 2 - radius, radius, Math.PI / 2, Math.PI);
+      shape.lineTo(-stackWidth / 2, -stackDepth / 2 + radius);
+      shape.absarc(-stackWidth / 2 + radius, -stackDepth / 2 + radius, radius, Math.PI, Math.PI * 1.5);
+      const points = shape.getPoints(5);
+      const geometry = new THREE.BufferGeometry().setFromPoints(points.map(point => new THREE.Vector3(x + point.x, 0.012, z + point.y)));
+      const outline = new THREE.LineLoop(geometry, new THREE.LineDashedMaterial({ color, dashSize: 0.075, gapSize: 0.045, transparent: true, opacity: 0.9 }));
+      outline.computeLineDistances();
+      scene.add(outline);
+    };
     piles.forEach(({ denomination, count, color }, i) => {
       const x = (i % 3 - 1) * (noteWidth + noteGap);
       const z = (Math.floor(i / 3) - 1) * (noteDepth + noteGap);
       if (!count) {
         stackOffsets.forEach(([offsetX, offsetZ]) => {
-          const plane = new THREE.PlaneGeometry(stackWidth, stackDepth);
-          const outline = new THREE.EdgesGeometry(plane);
-          plane.dispose();
-          const empty = new THREE.LineSegments(outline, new THREE.LineBasicMaterial({ color: 0x626262, transparent: true, opacity: 0.45 }));
-          empty.rotation.x = -Math.PI / 2;
-          empty.position.set(x + offsetX, 0.01, z + offsetZ);
-          scene.add(empty);
+          addEmptyNoteOutline(x + offsetX, z + offsetZ, color);
         });
         return;
       }
@@ -136,7 +149,10 @@ export default function BankVault3D({ piles }: { piles: Pile[] }) {
       face.map = texture;
       stackOffsets.forEach(([offsetX, offsetZ], stackIndex) => {
         const stackCount = stackCountFor(count, stackIndex);
-        if (stackCount === 0) return;
+        if (stackCount === 0) {
+          addEmptyNoteOutline(x + offsetX, z + offsetZ, color);
+          return;
+        }
         const height = Math.min(1.6, stackCount * 0.016);
         const mesh = new THREE.Mesh(new THREE.BoxGeometry(stackWidth, height, stackDepth), [side, side, face, side, side, side]);
         mesh.position.set(x + offsetX, height / 2 + 0.01, z + offsetZ);
@@ -154,20 +170,9 @@ export default function BankVault3D({ piles }: { piles: Pile[] }) {
     };
     const observer = new ResizeObserver(resize);
     observer.observe(element); resize();
-    const corner = new THREE.Vector3();
     const render = () => {
       frame = 0;
       controls.update();
-      camera.updateMatrixWorld();
-      let requiredTangent = 0;
-      for (const x of [-5.4, 5.4]) for (const y of [0, Math.max(0.81, maxStackHeight + 0.01)]) for (const z of [-3.6, 3.6]) {
-        corner.set(x, y, z).applyMatrix4(camera.matrixWorldInverse);
-        const depth = -corner.z;
-        if (depth > 0) requiredTangent = Math.max(requiredTangent, Math.abs(corner.y) / depth, Math.abs(corner.x) / (depth * camera.aspect));
-      }
-      const baseFov = element.clientWidth < 600 ? 52 : 35;
-      const fittedFov = Math.max(baseFov, THREE.MathUtils.radToDeg(2 * Math.atan(requiredTangent * 1.08)));
-      if (Math.abs(camera.fov - fittedFov) > 0.01) { camera.fov = fittedFov; camera.updateProjectionMatrix(); }
       renderer.render(scene, camera);
     };
     invalidate = () => { if (!frame) frame = requestAnimationFrame(render); };
@@ -178,7 +183,7 @@ export default function BankVault3D({ piles }: { piles: Pile[] }) {
       controls.removeEventListener('change', invalidate); controls.dispose();
       renderer.domElement.removeEventListener('keydown', onKeyDown);
       scene.traverse(object => {
-        if (object instanceof THREE.Mesh || object instanceof THREE.LineSegments) {
+        if (object instanceof THREE.Mesh || object instanceof THREE.Line) {
           object.geometry.dispose();
           const materials = Array.isArray(object.material) ? object.material : [object.material];
           materials.forEach(material => material.dispose());
