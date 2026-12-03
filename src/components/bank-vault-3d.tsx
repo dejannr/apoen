@@ -33,10 +33,10 @@ export default function BankVault3D({ piles, preview = false }: { piles: Pile[];
     let frame = 0;
     let invalidate = () => {};
     const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
-    camera.position.set(0, preview ? 3.8 : 7.2, preview ? 5.8 : 10.8);
+    camera.position.set(0, preview ? 6 : 7.2, preview ? 4.8 : 10.8);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enabled = !preview;
-    controls.target.set(0, 0.1, 0);
+    controls.target.set(0, preview ? -0.3 : 0.1, 0);
     controls.enablePan = false;
     controls.enableZoom = true;
     controls.minDistance = 8;
@@ -63,22 +63,82 @@ export default function BankVault3D({ piles, preview = false }: { piles: Pile[];
     };
     if (!preview) renderer.domElement.addEventListener('keydown', onKeyDown);
     scene.add(new THREE.HemisphereLight(0xffffff, 0xb0a9a0, 2));
-    const boardMaterial = new THREE.MeshStandardMaterial({ color: 0x181819, roughness: 1 });
-    const board = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.08, 7.2), boardMaterial);
-    board.position.y = -0.05;
-    scene.add(board);
-    const gridPoints: number[] = [];
-    for (let x = -5.25; x <= 5.25; x += 0.5) gridPoints.push(x, 0, -3.5, x, 0, 3.5);
-    for (let z = -3.5; z <= 3.5; z += 0.5) gridPoints.push(-5.25, 0, z, 5.25, 0, z);
-    const gridGeometry = new THREE.BufferGeometry();
-    gridGeometry.setAttribute('position', new THREE.Float32BufferAttribute(gridPoints, 3));
-    const gridMaterial = new THREE.LineBasicMaterial({ color: 0x515153, transparent: true, opacity: 0.55 });
-    scene.add(new THREE.LineSegments(gridGeometry, gridMaterial));
+    const textures: THREE.Texture[] = [];
+    let alive = true;
     let refreshLabels = () => {};
+    let drawPreviewSurface = (_light: boolean) => {};
+    let boardMaterial: THREE.MeshStandardMaterial | null = null;
+    let gridMaterial: THREE.LineBasicMaterial | null = null;
+    if (preview) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1200;
+      canvas.height = 800;
+      const context = canvas.getContext('2d');
+      if (context) {
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+        textures.push(texture);
+        const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+        const plane = new THREE.Mesh(new THREE.PlaneGeometry(10.8, 7.2), material);
+        plane.rotation.x = -Math.PI / 2;
+        plane.position.y = 0.002;
+        scene.add(plane);
+        drawPreviewSurface = (light) => {
+          context.clearRect(0, 0, canvas.width, canvas.height);
+          context.fillStyle = light ? '#e9e8e4' : '#181819';
+          context.fillRect(0, 0, canvas.width, canvas.height);
+          context.strokeStyle = light ? 'rgba(93,95,98,0.48)' : 'rgba(112,112,118,0.5)';
+          context.lineWidth = 1.5;
+          context.beginPath();
+          for (let x = -5.25; x <= 5.25; x += 0.5) {
+            const px = ((x + 5.4) / 10.8) * canvas.width;
+            context.moveTo(px, 0);
+            context.lineTo(px, canvas.height);
+          }
+          for (let z = -3.5; z <= 3.5; z += 0.5) {
+            const py = ((z + 3.6) / 7.2) * canvas.height;
+            context.moveTo(0, py);
+            context.lineTo(canvas.width, py);
+          }
+          context.stroke();
+          context.globalCompositeOperation = 'destination-in';
+          const horizontalFade = context.createLinearGradient(0, 0, canvas.width, 0);
+          horizontalFade.addColorStop(0, 'rgba(255,255,255,0)');
+          horizontalFade.addColorStop(0.1, 'rgba(255,255,255,1)');
+          horizontalFade.addColorStop(0.9, 'rgba(255,255,255,1)');
+          horizontalFade.addColorStop(1, 'rgba(255,255,255,0)');
+          context.fillStyle = horizontalFade;
+          context.fillRect(0, 0, canvas.width, canvas.height);
+          const verticalFade = context.createLinearGradient(0, 0, 0, canvas.height);
+          verticalFade.addColorStop(0, 'rgba(255,255,255,0)');
+          verticalFade.addColorStop(0.12, 'rgba(255,255,255,1)');
+          verticalFade.addColorStop(0.88, 'rgba(255,255,255,1)');
+          verticalFade.addColorStop(1, 'rgba(255,255,255,0)');
+          context.fillStyle = verticalFade;
+          context.fillRect(0, 0, canvas.width, canvas.height);
+          context.globalCompositeOperation = 'source-over';
+          texture.needsUpdate = true;
+        };
+      }
+    } else {
+      boardMaterial = new THREE.MeshStandardMaterial({ color: 0x181819, roughness: 1 });
+      const board = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.08, 7.2), boardMaterial);
+      board.position.y = -0.05;
+      scene.add(board);
+      const gridPoints: number[] = [];
+      for (let x = -5.25; x <= 5.25; x += 0.5) gridPoints.push(x, 0, -3.5, x, 0, 3.5);
+      for (let z = -3.5; z <= 3.5; z += 0.5) gridPoints.push(-5.25, 0, z, 5.25, 0, z);
+      const gridGeometry = new THREE.BufferGeometry();
+      gridGeometry.setAttribute('position', new THREE.Float32BufferAttribute(gridPoints, 3));
+      gridMaterial = new THREE.LineBasicMaterial({ color: 0x515153, transparent: true, opacity: 0.55 });
+      scene.add(new THREE.LineSegments(gridGeometry, gridMaterial));
+    }
     const updateTheme = () => {
       const light = document.documentElement.dataset.theme === 'light';
-      boardMaterial.color.setHex(light ? 0xe9e8e4 : 0x181819);
-      gridMaterial.color.setHex(light ? 0x8d8d8b : 0x515153);
+      boardMaterial?.color.setHex(light ? 0xe9e8e4 : 0x181819);
+      gridMaterial?.color.setHex(light ? 0x8d8d8b : 0x515153);
+      drawPreviewSurface(light);
       refreshLabels();
       invalidate();
     };
@@ -86,8 +146,6 @@ export default function BankVault3D({ piles, preview = false }: { piles: Pile[];
     const themeObserver = new MutationObserver(updateTheme);
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     const loader = new THREE.TextureLoader();
-    const textures: THREE.Texture[] = [];
-    let alive = true;
     const noteWidth = 2.9;
     const noteDepth = 1.335;
     const noteGap = 0.38;
@@ -244,7 +302,13 @@ export default function BankVault3D({ piles, preview = false }: { piles: Pile[];
       const width = element.clientWidth, height = element.clientHeight;
       if (!width || !height) return;
       camera.aspect = width / height;
-      camera.fov = preview ? 38 : width < 600 ? 52 : 35;
+      if (preview) {
+        const distance = camera.position.distanceTo(controls.target);
+        const previewFrameWidth = Math.max(12.4, camera.aspect * 4.7);
+        camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(previewFrameWidth / (2 * distance * camera.aspect)));
+      } else {
+        camera.fov = width < 600 ? 52 : 35;
+      }
       camera.updateProjectionMatrix();
       renderer.setSize(width, height, false);
       invalidate();
