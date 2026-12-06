@@ -5,7 +5,6 @@ export default function ThemeToggle() {
     const root = document.documentElement;
     const theme = root.dataset.theme === 'light' ? 'dark' : 'light';
     root.dataset.theme = theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#f5f5f5' : '#0a0a0a');
     try { localStorage.setItem('apoen-theme', theme); } catch { /* Theme still applies for this visit. */ }
   }
 
