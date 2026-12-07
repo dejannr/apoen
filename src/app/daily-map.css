@@ -72,3 +72,34 @@
  .daily-map-page .daily-map-score>strong{font-size:1.05rem}
  .daily-map-page .daily-map-canvas{height:calc(100dvh - 205px);min-height:360px}
 }
+
+/* The city details stay attached to the selected map pin. */
+.daily-map-canvas .leaflet-marker-icon.apoen-map-marker{border:0;background:transparent;overflow:visible;cursor:pointer}
+.daily-map-canvas .apoen-map-pin{position:relative;display:block;width:36px;height:46px;--pin-color:#C5A059}
+.daily-map-canvas .apoen-map-pin-halo{position:absolute;left:3px;top:2px;width:30px;height:30px;border:1px solid color-mix(in srgb,var(--pin-color) 60%,transparent);border-radius:50%;opacity:.48;transform:scale(.85);transition:transform .18s ease,opacity .18s ease}
+.daily-map-canvas .apoen-map-pin-head{position:absolute;left:5px;top:4px;width:26px;height:26px;display:grid;place-items:center;border:2px solid #fff;border-radius:50% 50% 50% 5px;transform:rotate(-45deg);background:var(--pin-color);color:#111820;box-shadow:0 0 0 2px #111820aa}
+.daily-map-canvas .apoen-map-pin-head>span{transform:rotate(45deg);font-size:15px;line-height:1;font-weight:900}
+.daily-map-canvas .apoen-map-pin-active .apoen-map-pin-head{background:#fff}
+.daily-map-canvas .apoen-map-pin-unplayed .apoen-map-pin-head{background:color-mix(in srgb,var(--pin-color) 30%,#172337);color:#fff}
+.daily-map-canvas .apoen-map-pin-completed .apoen-map-pin-head{background:var(--pin-color)}
+.daily-map-canvas .apoen-map-pin-unavailable .apoen-map-pin-head{background:#747b86;color:#fff}
+.daily-map-canvas .apoen-map-marker:hover .apoen-map-pin-halo,.daily-map-canvas .apoen-map-marker:focus-visible .apoen-map-pin-halo,.daily-map-canvas .apoen-map-marker.is-selected .apoen-map-pin-halo{opacity:1;transform:scale(1.22)}
+.daily-map-canvas .apoen-map-marker:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:50%}
+.daily-map-canvas .apoen-map-pin-preview{position:absolute;left:32px;top:-2px;display:grid;gap:1px;min-width:80px;padding:5px 8px;border:1px solid var(--accent-border);border-radius:9px;background:var(--surface);color:var(--text);white-space:nowrap;line-height:1.15;pointer-events:none}
+.daily-map-canvas .apoen-map-pin-preview strong{font-size:.72rem}.daily-map-canvas .apoen-map-pin-preview small{font-size:.61rem;color:var(--text-muted)}
+.daily-map-canvas .leaflet-popup.apoen-city-popup{max-width:calc(100vw - 24px)}
+.daily-map-canvas .apoen-city-popup .leaflet-popup-content-wrapper{padding:0;border:1px solid var(--border-strong);border-radius:16px;background:var(--surface);color:var(--text);box-shadow:0 12px 38px #0003}
+.daily-map-canvas .apoen-city-popup .leaflet-popup-content{width:auto!important;min-width:0;margin:0}
+.daily-map-canvas .apoen-city-popup .leaflet-popup-tip-container{width:22px;height:12px;margin-left:-11px}
+.daily-map-canvas .apoen-city-popup .leaflet-popup-tip{width:12px;height:12px;margin:-7px auto 0;border:1px solid var(--border-strong);border-top:0;border-left:0;background:var(--surface);box-shadow:none}
+.daily-map-page .apoen-city-popup .daily-city-panel{position:relative;inset:auto;z-index:auto;width:auto;max-height:min(68dvh,640px);overflow:auto;padding:23px 20px 18px;border:0;border-radius:15px;background:transparent}
+.daily-map-page .apoen-city-popup .daily-panel-close{top:7px;right:9px}
+.daily-map-page .apoen-city-popup .daily-city-status{padding-right:24px}
+.daily-map-page .apoen-city-popup .daily-city-panel h2{padding-right:16px}
+@media(max-width:760px){
+ .daily-map-canvas .leaflet-popup.apoen-city-popup{max-width:calc(100vw - 20px)}
+ .daily-map-page .apoen-city-popup .daily-city-panel{max-height:min(58dvh,500px);padding:21px 16px 15px}
+}
+@media(prefers-reduced-motion:reduce){
+ .daily-map-canvas .apoen-map-pin-halo{transition:none}
+}

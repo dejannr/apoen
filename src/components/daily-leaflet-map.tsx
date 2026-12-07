@@ -1,12 +1,30 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import L from 'leaflet';
-import { CircleMarker, GeoJSON, MapContainer, TileLayer, Tooltip, useMap } from 'react-leaflet';
+import { GeoJSON, MapContainer, Marker, Popup, TileLayer, Tooltip, useMap } from 'react-leaflet';
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
 
 export type MapTerritory = { id: string; cityName: string; areaLabel: string; latitude: number; longitude: number; geometry: Geometry; status: 'ACTIVE'|'COMPLETED'|'UNPLAYED'|'UNAVAILABLE'; color: string; label: string; basisPoints: number; baseAward: number|null; reward: number|null; maxBaseAward: number; attemptId?: string|null; challenge: null|{id:string;position:number;title:string;mode:string;category:string;timeLimitSec:number;maxBaseAward:number} };
-type Props = { outline: FeatureCollection; territories: MapTerritory[]; selectedId: string|null; onSelect: (id: string) => void };
+type Props = { outline: FeatureCollection; territories: MapTerritory[]; selectedId: string|null; onSelect: (id: string) => void; popupContent?: ReactNode };
+
+function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character] ?? character);
+}
+
+function markerIcon(territory: MapTerritory, selected: boolean) {
+  const status = territory.status.toLowerCase();
+  const statusLabel = territory.status === 'COMPLETED' ? 'Završeno' : territory.status === 'ACTIVE' ? 'U toku' : territory.status === 'UNPLAYED' ? 'Dostupno' : 'Nije dostupno';
+  const color = /^#[\da-f]{6}$/i.test(territory.color) ? territory.color : '#C5A059';
+  const preview = selected ? `<span class="apoen-map-pin-preview"><strong>${escapeHtml(territory.cityName)}</strong><small>${statusLabel}</small></span>` : '';
+  return L.divIcon({
+    className: `apoen-map-marker${selected ? ' is-selected' : ''}`,
+    html: `<span class="apoen-map-pin apoen-map-pin-${status}${selected ? ' is-selected' : ''}" style="--pin-color:${color}"><span class="apoen-map-pin-halo"></span><span class="apoen-map-pin-head"><span aria-hidden="true">${territory.status === 'COMPLETED' ? '✓' : territory.status === 'ACTIVE' ? '…' : '•'}</span></span>${preview}</span>`,
+    iconSize: selected ? [116, 68] : [36, 46],
+    iconAnchor: selected ? [18, 60] : [18, 43],
+    tooltipAnchor: [0, -39],
+  });
+}
 
 function FitOutline({ outline }: { outline: FeatureCollection }) {
   const map = useMap();
@@ -18,7 +36,7 @@ function FitOutline({ outline }: { outline: FeatureCollection }) {
   return null;
 }
 
-export default function DailyLeafletMap({ outline, territories, selectedId, onSelect }: Props) {
+export default function DailyLeafletMap({ outline, territories, selectedId, onSelect, popupContent }: Props) {
   const [tileFailed, setTileFailed] = useState(false);
   const tileUrl = process.env.NEXT_PUBLIC_MAP_TILE_URL || 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
   const tileAttribution = process.env.NEXT_PUBLIC_MAP_TILE_ATTRIBUTION || '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
@@ -41,9 +59,12 @@ export default function DailyLeafletMap({ outline, territories, selectedId, onSe
         const id = String(feature.properties?.territoryId ?? '');
         layer.on({ click: () => id && onSelect(id), mouseover: (event) => event.target.setStyle({ weight: 3, fillOpacity: 0.72 }), mouseout: (event) => event.target.setStyle({ weight: feature.properties?.status === 'ACTIVE' ? 4 : selectedId === id ? 3 : 1.5, fillOpacity: feature.properties?.status === 'UNPLAYED' ? 0.12 : feature.properties?.status === 'ACTIVE' ? 0.28 : 0.52 }) });
       }} />
-      {territories.map((territory) => <CircleMarker key={territory.id} center={[territory.latitude, territory.longitude]} radius={territory.status === 'ACTIVE' ? 10 : 8} pathOptions={{ color: '#101318', weight: 2, fillColor: territory.status === 'ACTIVE' ? '#ffffff' : territory.color, fillOpacity: 1 }} eventHandlers={{ click: () => onSelect(territory.id) }}>
+      {territories.map((territory) => <Marker key={territory.id} position={[territory.latitude, territory.longitude]} icon={markerIcon(territory, selectedId === territory.id)} title={`Grad ${territory.cityName}`} alt={`Otvori grad ${territory.cityName}`} keyboard eventHandlers={{ click: () => onSelect(territory.id) }}>
         <Tooltip direction="top" offset={[0, -8]}>{territory.cityName} · {territory.label}{territory.basisPoints === 10000 ? ' · ★' : ''}</Tooltip>
-      </CircleMarker>)}
+      </Marker>)}
+      {territories.map((territory) => territory.id === selectedId && popupContent ? <Popup key={`popup-${territory.id}`} position={[territory.latitude, territory.longitude]} className="apoen-city-popup" closeButton={false} closeOnClick={false} autoPan autoPanPadding={[24, 24]} maxWidth={360} minWidth={280} offset={[28, -10]}>
+        {popupContent}
+      </Popup> : null)}
     </MapContainer>
     {tileFailed && <div className="map-tile-fallback" role="status">Kartografski sloj trenutno nije dostupan. Prikazujemo teritorije i gradove na neutralnoj podlozi.</div>}
   </div>;
