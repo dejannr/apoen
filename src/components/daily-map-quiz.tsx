@@ -69,15 +69,23 @@ export default function DailyMapQuiz() {
   useEffect(() => {
     if (!selectedId) return;
     previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const closeButton = window.matchMedia('(max-width: 760px)').matches
-      ? document.querySelector<HTMLButtonElement>('.daily-city-mobile-layer .daily-panel-close')
-      : document.querySelector<HTMLButtonElement>('.apoen-city-popup .daily-panel-close');
-    closeButton?.focus();
+    const focusFrame = window.requestAnimationFrame(() => {
+      const closeButton = window.matchMedia('(max-width: 760px)').matches
+        ? document.querySelector<HTMLButtonElement>('.daily-city-mobile-layer .daily-panel-close')
+        : document.querySelector<HTMLButtonElement>('.apoen-city-popup .daily-panel-close');
+      closeButton?.focus();
+    });
     const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setSelectedId(null); };
     window.addEventListener('keydown', closeOnEscape);
-    return () => { window.removeEventListener('keydown', closeOnEscape); previousFocus.current?.focus(); };
+    return () => { window.cancelAnimationFrame(focusFrame); window.removeEventListener('keydown', closeOnEscape); previousFocus.current?.focus(); };
   }, [selectedId]);
   const selected = data?.map.territories.find((territory) => territory.id === selectedId) ?? null;
+  const selectTerritory = (id: string) => {
+    document.querySelector<HTMLDetailsElement>('.daily-map-territories')?.removeAttribute('open');
+    setSelectedId(id);
+    setUseJoker(false);
+    setNotice('');
+  };
   const challenge = selected?.challenge ?? null;
   const mapFeatures = useMemo(() => ({ type: 'FeatureCollection' as const, features: data?.map.territories.map((territory) => ({ type: 'Feature' as const, properties: { territoryId: territory.id }, geometry: territory.geometry as never })) ?? [] }), [data?.map.territories]);
 
@@ -124,17 +132,18 @@ export default function DailyMapQuiz() {
   const isComplete = solvedCount === data.progress.totalChallenges;
   const mysteryBonus = mystery?.reward ?? 0;
   const jokerBonus = Math.max(0, data.progress.totalEarned - data.progress.baseEarned - mysteryBonus);
-  const cityPanel = selected && <section className="daily-city-panel" role="dialog" aria-label={`Grad ${selected.cityName}`} aria-live="polite"><button className="daily-panel-close" type="button" onClick={() => setSelectedId(null)} aria-label="Zatvori prikaz grada">×</button><p className="daily-city-status">{selected.status === 'COMPLETED' ? `Završeno · ${money.format(selected.reward ?? 0)} RSD` : selected.status === 'ACTIVE' ? 'U toku' : 'Dostupno'}</p>
-    {challenge ? <><p className="eyebrow"><span aria-hidden="true">●</span> {selected.cityName.toLocaleUpperCase('sr-Latn')}</p><h2>{challenge.title}</h2><p className="daily-city-area">Oblast: {challenge.category}</p><dl><div><dt>Format</dt><dd>{gameModeLabel(challenge.mode)}</dd></div><div><dt>Vreme</dt><dd>{challenge.timeLimitSec} sekundi</dd></div><div><dt>Osnovna nagrada do</dt><dd>{money.format(challenge.maxBaseAward)} RSD</dd></div>{useJoker && <div><dt>Sa džokerom do</dt><dd>{money.format(challenge.maxBaseAward*data.joker.multiplier)} RSD</dd></div>}</dl>
+  const cityPanel = selected && <section className="daily-city-panel" role="dialog" aria-label={`Grad ${selected.cityName}`} aria-live="polite"><button className="daily-panel-close" type="button" onClick={() => setSelectedId(null)} aria-label="Zatvori prikaz grada">×</button>
+    <div className="daily-city-kicker"><p className="daily-city-status">{selected.status === 'COMPLETED' ? `Završeno · ${money.format(selected.reward ?? 0)} RSD` : selected.status === 'ACTIVE' ? 'U toku' : 'Dostupno'}</p><p className="eyebrow"><span aria-hidden="true">●</span> {selected.cityName.toLocaleUpperCase('sr-Latn')}</p></div>
+    {challenge ? <><h2>{challenge.title}</h2><p className="daily-city-area">Oblast: {challenge.category}</p><dl className="daily-city-facts"><div><dt>Format</dt><dd>{gameModeLabel(challenge.mode)}</dd></div><div><dt>Vreme</dt><dd>{challenge.timeLimitSec} sekundi</dd></div><div><dt>Osnovna nagrada do</dt><dd>{money.format(challenge.maxBaseAward)} RSD</dd></div>{useJoker && <div><dt>Sa džokerom do</dt><dd>{money.format(challenge.maxBaseAward*data.joker.multiplier)} RSD</dd></div>}</dl>
       {!data.historical && selected.status === 'UNPLAYED' && data.joker.usedCount<data.joker.limit && <label className="daily-joker-check"><input type="checkbox" checked={useJoker} onChange={(event)=>setUseJoker(event.target.checked)}/><span>Iskoristi dnevni džoker ×{data.joker.multiplier}</span></label>}
       {!data.historical && data.joker.usedCount>=data.joker.limit && <p className="daily-joker-used">Dnevni džoker je iskorišćen.</p>}
       {notice && <p className="daily-map-notice" role="status">{notice}</p>}
       {!data.historical && <button type="button" className="button button-with-icon" onClick={()=>void startChallenge()} disabled={selected.status!=='UNPLAYED'||starting}>{starting?'Pokrećem…':'Započni izazov'}<ArrowRight className="ui-icon" aria-hidden="true"/></button>}
-    </> : <><p className="eyebrow">{selected.cityName.toLocaleUpperCase('sr-Latn')}</p><h2>{selected.label}</h2><p>Ovaj grad nema dodeljen izazov u današnjem setu.</p></>}
+    </> : <><h2>{selected.label}</h2><p>Ovaj grad nema dodeljen izazov u današnjem setu.</p></>}
   </section>;
   return <main className="daily-map-page">
     <section className="daily-map-main" aria-label="Mapa dnevnog kviza">
-      <div className="daily-map-stage"><LeafletMap outline={data.map.outlineGeoJson} territories={data.map.territories} selectedId={selectedId} popupContent={cityPanel} onSelect={(id) => { setSelectedId(id); setUseJoker(false); setNotice(''); }} />
+      <div className="daily-map-stage"><LeafletMap outline={data.map.outlineGeoJson} territories={data.map.territories} selectedId={selectedId} popupContent={cityPanel} onSelect={selectTerritory} />
         {selected && <div className="daily-city-mobile-layer"><button className="daily-city-sheet-backdrop" type="button" onClick={() => setSelectedId(null)} aria-label="Zatvori prikaz grada"/><div className="daily-city-mobile-content">{cityPanel}</div></div>}
         <Link href="/" className="daily-map-back"><ArrowLeft className="ui-icon" aria-hidden="true"/><span>Početna</span></Link>
         <section className="daily-map-hud" aria-label="Napredak dnevnog kviza"><div className="daily-map-hud-count"><span>IZAZOVI</span><strong>{solvedCount}<small> / 8</small></strong></div><div className="daily-map-hud-track" role="progressbar" aria-label="Završeni izazovi" aria-valuemin={0} aria-valuemax={8} aria-valuenow={solvedCount}><span style={{width:`${solvedCount/8*100}%`}}/></div><div className="daily-map-hud-reward"><span>OSVOJENO</span><strong>{money.format(data.progress.totalEarned)} <small>RSD</small></strong></div><div className="daily-map-hud-joker">Džoker <strong>{Math.max(0, data.joker.limit - data.joker.usedCount)}</strong></div></section>
@@ -150,7 +159,7 @@ export default function DailyMapQuiz() {
           </div>
         </section>}
         <details className="daily-map-territories"><summary>Teritorije <span>{data.map.territories.length}</span></summary><div className="daily-map-territories-content"><div className="daily-map-legend" aria-label="Legenda mape"><span><i className="legend-empty"/> Neodigrano</span><span><i className="legend-active"/> U toku</span><span><i className="legend-zero"/> Završeno, bez nagrade</span><span><i className="legend-low"/> 1–39%</span><span><i className="legend-mid"/> 40–79%</span><span><i className="legend-high"/> 80–100% · ★</span></div><div className="daily-city-list" aria-label="Izaberi grad">
-          {data.map.territories.map((territory) => <button key={territory.id} type="button" className={`daily-city-option${territory.id===selectedId?' selected':''}`} onClick={() => { setSelectedId(territory.id); setUseJoker(false); setNotice(''); }} aria-pressed={territory.id===selectedId}>
+          {data.map.territories.map((territory) => <button key={territory.id} type="button" className={`daily-city-option${territory.id===selectedId?' selected':''}`} onClick={() => selectTerritory(territory.id)} aria-pressed={territory.id===selectedId}>
             <span className="daily-city-dot" style={{backgroundColor:territory.color}}/><span className="daily-city-name">{territory.cityName}<small>{territory.areaLabel}</small></span>
             <span className="daily-city-result">{territory.status==='UNPLAYED'?'Dostupno':territory.status==='ACTIVE'?'U toku':`${money.format(territory.reward ?? 0)} RSD${territory.basisPoints===10000?' · ★':''}`}</span>
           </button>)}

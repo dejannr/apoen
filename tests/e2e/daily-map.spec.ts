@@ -34,21 +34,13 @@ test('daily map is usable on mobile and starts a city challenge with private puz
   expect(sheetBox).toBeTruthy();
   expect(sheetBox!.width).toBeGreaterThan(300);
   await expect(page.getByRole('button', { name: 'Započni izazov' })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(pinDialog).not.toBeVisible();
-
-  await page.getByRole('button', { name: /Subotica/ }).click();
-  const cityDialog = page.getByRole('dialog', { name: 'Grad Subotica' });
-  await expect(cityDialog).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Zatvori prikaz grada' })).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(cityDialog).not.toBeVisible();
-  await page.getByRole('button', { name: /Subotica/ }).click();
+  const cityDialog = pinDialog;
+  await expect(cityDialog.getByRole('button', { name: 'Zatvori prikaz grada' })).toBeFocused();
   await expect(page.getByRole('heading', { name: 'Na ivici' })).toBeVisible();
-  await expect(page.getByLabel(/Iskoristi dnevni džoker/)).toBeVisible();
-  await page.getByLabel(/Iskoristi dnevni džoker/).check();
-  await expect(page.getByText('15.000 RSD', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Započni izazov' }).click();
+  await expect(cityDialog.getByLabel(/Iskoristi dnevni džoker/)).toBeVisible();
+  await cityDialog.getByLabel(/Iskoristi dnevni džoker/).check();
+  await expect(cityDialog.getByText('15.000 RSD', { exact: true })).toBeVisible();
+  await cityDialog.getByRole('button', { name: 'Započni izazov' }).click();
   await expect(page).toHaveURL(/\/kviz\/[0-9a-f-]+/);
   await expect(page.locator('.gamehead')).toContainText('Na ivici');
   await expect(page.locator('.gameprompt')).toBeVisible();

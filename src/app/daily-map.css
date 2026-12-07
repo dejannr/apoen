@@ -151,7 +151,7 @@
  .daily-map-page .daily-mystery-toggle{padding:12px;font-size:.83rem}.daily-map-page .daily-mystery-content{max-height:54dvh;padding:0 12px 12px}.daily-map-page .daily-mystery-panel>header{gap:6px;margin-bottom:9px}.daily-map-page .daily-mystery-panel h2{font-size:1.05rem}.daily-map-page .daily-mystery-panel .eyebrow{font-size:.58rem}.daily-map-page .daily-mystery-grid{border-radius:8px}
  .daily-map-page .daily-map-territories{right:10px;bottom:10px}.daily-map-page .daily-map-territories>summary{min-height:40px;padding:0 11px;font-size:.76rem}.daily-map-page .daily-map-territories-content{max-height:54dvh;padding:10px}.daily-map-page .daily-map-territories-content .daily-city-option{gap:6px;padding:7px}.daily-map-page .daily-map-territories-content .daily-city-result{font-size:.65rem}
 }
-@media(max-width:380px){.daily-map-back{min-height:38px;gap:5px;padding:0 9px;font-size:.8rem}.daily-map-hud{grid-template-columns:auto minmax(55px,72px) auto;gap:6px;padding:8px}.daily-map-hud-reward>strong{font-size:.74rem}}
+@media(max-width:380px){.daily-map-back{min-height:38px;gap:5px;padding:0 9px;font-size:.8rem}.daily-map-hud{top:56px;grid-template-columns:auto minmax(55px,72px) auto;gap:6px;padding:8px}.daily-map-hud-reward>strong{font-size:.74rem}}
 @media(prefers-reduced-motion:reduce){.daily-map-page .daily-map-hud-track>span{transition:none}}
 .daily-city-mobile-layer{display:none}
 @keyframes apoen-city-sheet-enter{from{transform:translateY(24px);opacity:.7}to{transform:translateY(0);opacity:1}}
@@ -159,19 +159,31 @@
  .daily-map-canvas .leaflet-popup.apoen-city-popup{display:none}
  .daily-map-page .daily-city-mobile-layer{position:absolute;z-index:1500;inset:0;display:block;pointer-events:none}
  .daily-map-page .daily-city-sheet-backdrop{position:absolute;inset:0;width:100%;height:100%;border:0;background:#05080db8;pointer-events:auto}
- .daily-map-page .daily-city-mobile-content{position:absolute;right:0;bottom:0;left:0;max-height:82dvh;overflow:auto;padding:0 0 env(safe-area-inset-bottom);border:1px solid var(--border-strong);border-bottom:0;border-radius:22px 22px 0 0;background:var(--surface);color:var(--text);pointer-events:auto;animation:apoen-city-sheet-enter .2s ease-out both}
- .daily-map-page .daily-city-mobile-content .daily-city-panel{position:relative;inset:auto;width:100%;max-height:calc(82dvh - env(safe-area-inset-bottom));overflow:auto;padding:28px 22px 22px;border:0;border-radius:22px 22px 0 0;background:transparent}
+ .daily-map-page .daily-city-mobile-content{position:absolute;right:8px;bottom:8px;left:8px;max-height:72dvh;overflow:auto;padding:0 0 env(safe-area-inset-bottom);border:1px solid var(--border-strong);border-radius:20px;background:var(--surface);color:var(--text);pointer-events:auto;animation:apoen-city-sheet-enter .2s ease-out both}
+ .daily-map-page .daily-city-mobile-content .daily-city-panel{position:relative;inset:auto;width:100%;max-height:calc(72dvh - env(safe-area-inset-bottom));overflow:auto;padding:20px 16px 16px;border:0;border-radius:20px;background:transparent}
  .daily-map-page .daily-city-mobile-content .daily-panel-close{position:absolute;top:10px;right:13px;display:grid;width:38px;height:38px;place-items:center;border:1px solid var(--border);border-radius:50%;background:var(--surface-raised);color:var(--text);font-size:1.5rem;line-height:1}
- .daily-map-page .daily-city-mobile-content .daily-city-status{margin:0 48px 14px 0;font-size:.82rem}
- .daily-map-page .daily-city-mobile-content .daily-city-panel .eyebrow{margin-bottom:7px;font-size:.7rem}
- .daily-map-page .daily-city-mobile-content .daily-city-panel h2{max-width:100%;padding:0;font-size:clamp(1.45rem,7vw,2rem);line-height:1.15;overflow-wrap:anywhere}
- .daily-map-page .daily-city-mobile-content .daily-city-area{margin:7px 0 12px;font-size:.92rem}
- .daily-map-page .daily-city-mobile-content .daily-city-panel dl{margin-bottom:12px}
- .daily-map-page .daily-city-mobile-content .daily-city-panel dl>div{align-items:flex-start;gap:12px;padding:10px 0}
- .daily-map-page .daily-city-mobile-content .daily-city-panel dt{flex:1 1 48%;font-size:.9rem;line-height:1.35}
- .daily-map-page .daily-city-mobile-content .daily-city-panel dd{flex:0 1 52%;max-width:58%;font-size:.95rem;line-height:1.35;overflow-wrap:anywhere}
- .daily-map-page .daily-city-mobile-content .daily-joker-check{align-items:flex-start;margin:12px 0;padding:12px;font-size:.92rem;line-height:1.4}
- .daily-map-page .daily-city-mobile-content .daily-joker-check input{flex:none;margin-top:2px}
+ .daily-map-page .daily-city-mobile-content .daily-city-status{margin:0 48px 8px 0;font-size:.78rem}
+ .daily-map-page .daily-city-mobile-content .daily-city-panel .eyebrow{margin-bottom:5px;font-size:.66rem}
+ .daily-map-page .daily-city-mobile-content .daily-city-panel h2{max-width:100%;padding:0;font-size:clamp(1.35rem,6vw,1.7rem);line-height:1.12;overflow-wrap:anywhere}
+ .daily-map-page .daily-city-mobile-content .daily-city-area{margin:5px 0 10px;font-size:.84rem}
+ .daily-map-page .daily-city-mobile-content .daily-city-panel dl.daily-city-facts{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0 0 10px}
+ .daily-map-page .daily-city-mobile-content .daily-city-facts>div{display:grid;align-content:space-between;gap:5px;min-width:0;min-height:62px;padding:9px 10px;border:1px solid var(--border);border-radius:11px;background:var(--surface-raised)}
+ .daily-map-page .daily-city-mobile-content .daily-city-facts>div:nth-child(n+3){grid-column:1/-1;min-height:54px}
+ .daily-map-page .daily-city-mobile-content .daily-city-facts dt{font-size:.7rem;line-height:1.2}
+ .daily-map-page .daily-city-mobile-content .daily-city-facts dd{max-width:100%;font-size:.88rem;line-height:1.2;text-align:left;overflow-wrap:anywhere}
+ .daily-map-page .daily-city-mobile-content .daily-joker-check{align-items:center;min-height:44px;margin:9px 0;padding:9px 11px;font-size:.83rem;line-height:1.25}
+ .daily-map-page .daily-city-mobile-content .daily-joker-check input{flex:none}
  .daily-map-page .daily-city-mobile-content .daily-city-panel>.button{min-height:48px;margin-top:8px;padding:10px 16px;white-space:normal}
 }
 @media(prefers-reduced-motion:reduce){.daily-map-page .daily-city-mobile-content{animation:none}}
+.daily-map-page .daily-city-kicker{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-right:38px}
+.daily-map-page .daily-city-kicker .daily-city-status,.daily-map-page .daily-city-kicker .eyebrow{margin:0}
+.daily-map-page .daily-city-kicker .eyebrow{font-size:.68rem;letter-spacing:.12em}
+@keyframes apoen-city-sheet-enter{from{transform:translateY(14px);opacity:1}to{transform:translateY(0);opacity:1}}
+@media(max-width:760px){
+ .daily-map-page .daily-city-mobile-content{right:4px;bottom:4px;left:4px}
+ .daily-map-page .daily-city-mobile-content .daily-city-panel{padding:18px 12px 14px;background:var(--surface)}
+ .daily-map-page .daily-city-mobile-content .daily-city-kicker{gap:8px;padding-right:38px}
+ .daily-map-page .daily-city-mobile-content .daily-city-kicker .daily-city-status{margin:0;font-size:.74rem}
+ .daily-map-page .daily-city-mobile-content .daily-city-kicker .eyebrow{font-size:.62rem}
+}
