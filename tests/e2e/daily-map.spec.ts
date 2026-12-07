@@ -30,10 +30,10 @@ test('daily map is usable on mobile and starts a city challenge with private puz
   const pinDialog = page.getByRole('dialog', { name: 'Grad Subotica' });
   await expect(pinDialog).toBeVisible();
   await expect(suboticaPin.locator('.apoen-map-pin-preview')).toContainText('Subotica');
-  const pinBox = await suboticaPin.boundingBox();
-  const popupBox = await page.locator('.apoen-city-popup').boundingBox();
-  expect(pinBox && popupBox).toBeTruthy();
-  expect(Math.abs((pinBox!.x + pinBox!.width / 2) - (popupBox!.x + popupBox!.width / 2))).toBeLessThan(280);
+  const sheetBox = await page.locator('.daily-city-mobile-content').boundingBox();
+  expect(sheetBox).toBeTruthy();
+  expect(sheetBox!.width).toBeGreaterThan(300);
+  await expect(page.getByRole('button', { name: 'Započni izazov' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(pinDialog).not.toBeVisible();
 

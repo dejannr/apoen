@@ -21,7 +21,6 @@ export default function DailyMapQuiz() {
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>('loading');
   const [data, setData] = useState<MapPayload|null>(null);
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
   const [selectedId, setSelectedId] = useState<string|null>(null);
   const [useJoker, setUseJoker] = useState(false);
@@ -70,7 +69,10 @@ export default function DailyMapQuiz() {
   useEffect(() => {
     if (!selectedId) return;
     previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    closeButtonRef.current?.focus();
+    const closeButton = window.matchMedia('(max-width: 760px)').matches
+      ? document.querySelector<HTMLButtonElement>('.daily-city-mobile-layer .daily-panel-close')
+      : document.querySelector<HTMLButtonElement>('.apoen-city-popup .daily-panel-close');
+    closeButton?.focus();
     const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setSelectedId(null); };
     window.addEventListener('keydown', closeOnEscape);
     return () => { window.removeEventListener('keydown', closeOnEscape); previousFocus.current?.focus(); };
@@ -122,7 +124,7 @@ export default function DailyMapQuiz() {
   const isComplete = solvedCount === data.progress.totalChallenges;
   const mysteryBonus = mystery?.reward ?? 0;
   const jokerBonus = Math.max(0, data.progress.totalEarned - data.progress.baseEarned - mysteryBonus);
-  const cityPanel = selected && <section className="daily-city-panel" role="dialog" aria-label={`Grad ${selected.cityName}`} aria-live="polite"><button ref={closeButtonRef} className="daily-panel-close" type="button" onClick={() => setSelectedId(null)} aria-label="Zatvori prikaz grada">×</button><p className="daily-city-status">{selected.status === 'COMPLETED' ? `Završeno · ${money.format(selected.reward ?? 0)} RSD` : selected.status === 'ACTIVE' ? 'U toku' : 'Dostupno'}</p>
+  const cityPanel = selected && <section className="daily-city-panel" role="dialog" aria-label={`Grad ${selected.cityName}`} aria-live="polite"><button className="daily-panel-close" type="button" onClick={() => setSelectedId(null)} aria-label="Zatvori prikaz grada">×</button><p className="daily-city-status">{selected.status === 'COMPLETED' ? `Završeno · ${money.format(selected.reward ?? 0)} RSD` : selected.status === 'ACTIVE' ? 'U toku' : 'Dostupno'}</p>
     {challenge ? <><p className="eyebrow"><span aria-hidden="true">●</span> {selected.cityName.toLocaleUpperCase('sr-Latn')}</p><h2>{challenge.title}</h2><p className="daily-city-area">Oblast: {challenge.category}</p><dl><div><dt>Format</dt><dd>{gameModeLabel(challenge.mode)}</dd></div><div><dt>Vreme</dt><dd>{challenge.timeLimitSec} sekundi</dd></div><div><dt>Osnovna nagrada do</dt><dd>{money.format(challenge.maxBaseAward)} RSD</dd></div>{useJoker && <div><dt>Sa džokerom do</dt><dd>{money.format(challenge.maxBaseAward*data.joker.multiplier)} RSD</dd></div>}</dl>
       {!data.historical && selected.status === 'UNPLAYED' && data.joker.usedCount<data.joker.limit && <label className="daily-joker-check"><input type="checkbox" checked={useJoker} onChange={(event)=>setUseJoker(event.target.checked)}/><span>Iskoristi dnevni džoker ×{data.joker.multiplier}</span></label>}
       {!data.historical && data.joker.usedCount>=data.joker.limit && <p className="daily-joker-used">Dnevni džoker je iskorišćen.</p>}
@@ -133,6 +135,7 @@ export default function DailyMapQuiz() {
   return <main className="daily-map-page">
     <section className="daily-map-main" aria-label="Mapa dnevnog kviza">
       <div className="daily-map-stage"><LeafletMap outline={data.map.outlineGeoJson} territories={data.map.territories} selectedId={selectedId} popupContent={cityPanel} onSelect={(id) => { setSelectedId(id); setUseJoker(false); setNotice(''); }} />
+        {selected && <div className="daily-city-mobile-layer"><button className="daily-city-sheet-backdrop" type="button" onClick={() => setSelectedId(null)} aria-label="Zatvori prikaz grada"/><div className="daily-city-mobile-content">{cityPanel}</div></div>}
         <Link href="/" className="daily-map-back"><ArrowLeft className="ui-icon" aria-hidden="true"/><span>Početna</span></Link>
         <section className="daily-map-hud" aria-label="Napredak dnevnog kviza"><div className="daily-map-hud-count"><span>IZAZOVI</span><strong>{solvedCount}<small> / 8</small></strong></div><div className="daily-map-hud-track" role="progressbar" aria-label="Završeni izazovi" aria-valuemin={0} aria-valuemax={8} aria-valuenow={solvedCount}><span style={{width:`${solvedCount/8*100}%`}}/></div><div className="daily-map-hud-reward"><span>OSVOJENO</span><strong>{money.format(data.progress.totalEarned)} <small>RSD</small></strong></div><div className="daily-map-hud-joker">Džoker <strong>{Math.max(0, data.joker.limit - data.joker.usedCount)}</strong></div></section>
         {isComplete && <section className="daily-map-summary daily-map-completion" aria-live="polite"><p className="eyebrow">DNEVNI REZIME · 8/8</p><div className="daily-summary-stats"><span>Osnovna zarada <strong>{money.format(data.progress.baseEarned)} RSD</strong></span><span>Dodatak džokera <strong>{money.format(jokerBonus)} RSD</strong></span><span>Bonus slike <strong>{money.format(mysteryBonus)} RSD</strong></span><span>Ukupno <strong>{money.format(data.progress.totalEarned)} RSD</strong></span></div></section>}
