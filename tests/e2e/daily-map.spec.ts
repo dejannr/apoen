@@ -5,8 +5,12 @@ test('daily map is usable on mobile and starts a city challenge with private puz
   await page.setExtraHTTPHeaders({ 'x-forwarded-for': `127.0.0.${1 + Date.now() % 200}` });
   await page.goto('/kviz');
 
-  await expect(page.getByRole('heading', { name: 'Izaberi grad' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Mapa i gradovi' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Mapa dnevnog kviza' })).toBeVisible();
+  await expect(page.locator('.daily-map-back')).toBeVisible();
+  await expect(page.locator('.site-header')).toBeHidden();
+  await expect(page.locator('.site-footer')).toBeHidden();
+  await expect(page.getByRole('region', { name: 'Napredak dnevnog kviza' })).toBeVisible();
+  await page.locator('.daily-map-territories > summary').click();
   for (const city of ['Subotica', 'Novi Sad', 'Beograd', 'Ub', 'Užice', 'Kragujevac', 'Niš', 'Priština']) {
     await expect(page.getByRole('button', { name: new RegExp(city) })).toBeVisible();
   }
@@ -53,7 +57,7 @@ test('daily map is usable on mobile and starts a city challenge with private puz
   await page.getByRole('button', { name: 'Potvrdi odgovor' }).click();
   await expect(page.getByRole('status')).toContainText('Osvojeno: 15.000 RSD');
   await page.getByRole('link', { name: 'Nazad na mapu' }).click();
-  await expect(page.getByRole('heading', { name: 'Izaberi grad' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Mapa dnevnog kviza' })).toBeVisible();
   await page.getByRole('button', { name: /Slika dana/ }).click();
   await expect(page.locator('.daily-mystery-grid img')).toHaveCount(10);
   await page.getByLabel('Tvoj odgovor').fill('pogrešan odgovor');
@@ -64,21 +68,21 @@ test('daily map is usable on mobile and starts a city challenge with private puz
 test('daily map layout has no horizontal overflow from 320px through desktop', async ({ page }) => {
   await page.setExtraHTTPHeaders({ 'x-forwarded-for': `127.0.0.${1 + Date.now() % 200}` });
   await page.goto('/kviz');
-  await expect(page.getByRole('heading', { name: 'Izaberi grad' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Mapa dnevnog kviza' })).toBeVisible();
   for (const width of [320, 390, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), `horizontal overflow at ${width}px`).toBe(false);
   }
   const mapWidth = await page.locator('.daily-map-canvas').evaluate((element) => element.getBoundingClientRect().width);
-  const contentWidth = await page.locator('.daily-map-content-wrapper').first().evaluate((element) => element.getBoundingClientRect().width);
-  expect(mapWidth).toBeGreaterThan(contentWidth + 200);
+  const viewportWidth = await page.evaluate(() => document.documentElement.clientWidth);
+  expect(Math.abs(mapWidth - viewportWidth)).toBeLessThan(2);
 });
 
 test('desktop map opens territory details and the mystery panel', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/kviz');
-  await expect(page.getByRole('heading', { name: 'Izaberi grad' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Mapa dnevnog kviza' })).toBeVisible();
   const pin = page.locator('.leaflet-marker-icon[title="Grad Beograd"]');
   await pin.click();
   const dialog = page.getByRole('dialog', { name: 'Grad Beograd' });

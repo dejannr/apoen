@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowRight } from '@untitledui/icons';
+import { ArrowLeft, ArrowRight } from '@untitledui/icons';
 import { ensurePlaySession, guestHeaders } from '@/client/guest-session';
 import { gameModeLabel } from '@/domain/game-copy';
 import type { MapTerritory } from '@/components/daily-leaflet-map';
@@ -131,12 +131,11 @@ export default function DailyMapQuiz() {
     </> : <><p className="eyebrow">{selected.cityName.toLocaleUpperCase('sr-Latn')}</p><h2>{selected.label}</h2><p>Ovaj grad nema dodeljen izazov u današnjem setu.</p></>}
   </section>;
   return <main className="daily-map-page">
-    <div className="daily-map-content-wrapper">
-      <header className="daily-map-topbar"><div><p className="eyebrow">{data.historical ? 'ARHIVA DNEVNIH IGARA' : 'DNEVNA IGRA'} · {data.playDate}</p><h1>{data.historical ? 'Pregled završenog dana' : 'Izaberi grad'}</h1></div><div className="daily-map-score"><span>{solvedCount} / 8 izazova · Džoker {Math.max(0, data.joker.limit - data.joker.usedCount)}</span><strong>{money.format(data.progress.totalEarned)} RSD</strong><small>{data.historical ? <Link href="/kviz/istorija">← Arhiva dana</Link> : <Link href="/kviz/istorija">Prethodni dani</Link>}</small></div></header>
-      {isComplete && <section className="daily-map-summary" aria-live="polite"><p className="eyebrow">DNEVNI REZIME</p><h2>Odigrano 8/8 izazova</h2><div className="daily-summary-stats"><span>Osnovna zarada <strong>{money.format(data.progress.baseEarned)} RSD</strong></span><span>Dodatak džokera <strong>{money.format(jokerBonus)} RSD</strong></span><span>Bonus slike <strong>{money.format(mysteryBonus)} RSD</strong></span><span>Ukupno <strong>{money.format(data.progress.totalEarned)} RSD</strong></span><span>Teritorije sa nagradom <strong>{data.progress.territoriesWithReward}/8</strong></span><span>Slika dana <strong>{mystery?.solved ? 'Pogođena' : data.historical && mystery?.answer ? 'Rešenje otkriveno' : 'Nije pogođena'}</strong></span></div></section>}
-    </div>
-    <section className="daily-map-main" aria-label="Mapa i gradovi">
+    <section className="daily-map-main" aria-label="Mapa dnevnog kviza">
       <div className="daily-map-stage"><LeafletMap outline={data.map.outlineGeoJson} territories={data.map.territories} selectedId={selectedId} popupContent={cityPanel} onSelect={(id) => { setSelectedId(id); setUseJoker(false); setNotice(''); }} />
+        <Link href="/" className="daily-map-back"><ArrowLeft className="ui-icon" aria-hidden="true"/><span>Početna</span></Link>
+        <section className="daily-map-hud" aria-label="Napredak dnevnog kviza"><div className="daily-map-hud-count"><span>IZAZOVI</span><strong>{solvedCount}<small> / 8</small></strong></div><div className="daily-map-hud-track" role="progressbar" aria-label="Završeni izazovi" aria-valuemin={0} aria-valuemax={8} aria-valuenow={solvedCount}><span style={{width:`${solvedCount/8*100}%`}}/></div><div className="daily-map-hud-reward"><span>OSVOJENO</span><strong>{money.format(data.progress.totalEarned)} <small>RSD</small></strong></div><div className="daily-map-hud-joker">Džoker <strong>{Math.max(0, data.joker.limit - data.joker.usedCount)}</strong></div></section>
+        {isComplete && <section className="daily-map-summary daily-map-completion" aria-live="polite"><p className="eyebrow">DNEVNI REZIME · 8/8</p><div className="daily-summary-stats"><span>Osnovna zarada <strong>{money.format(data.progress.baseEarned)} RSD</strong></span><span>Dodatak džokera <strong>{money.format(jokerBonus)} RSD</strong></span><span>Bonus slike <strong>{money.format(mysteryBonus)} RSD</strong></span><span>Ukupno <strong>{money.format(data.progress.totalEarned)} RSD</strong></span></div></section>}
         {mystery && <section className={`daily-mystery-panel${mysteryOpen ? ' is-open' : ''}`} aria-label="Slika dana"><button type="button" className="daily-mystery-toggle" aria-expanded={mysteryOpen} aria-controls="daily-mystery-content" onClick={() => setMysteryOpen(!mysteryOpen)}>{mysteryOpen ? 'Zatvori sliku' : `Slika dana · ${mystery.revealedCount}/${mystery.tileCount}`} <span aria-hidden="true">{mysteryOpen ? '×' : '↗'}</span></button><div id="daily-mystery-content" className="daily-mystery-content"><header><div><p className="eyebrow">{data.historical ? 'SLIKA IZ ARHIVE' : 'MISTERIOZNA SLIKA'}</p><h2 id="daily-mystery-title">{data.historical ? 'Rešenje slike dana' : 'Pogodi sliku dana'}</h2></div>{!data.historical && <span>{mystery.revealedCount}/{mystery.tileCount}</span>}</header>
           <div className="daily-mystery-grid" role="img" aria-label={`${mystery.revealedCount} od ${mystery.tileCount} delova slike otkriveno`} style={{gridTemplateColumns:`repeat(${mystery.columns}, minmax(0,1fr))`}}>{Array.from({length:mystery.tileCount},(_,index)=>{const url=tileUrls[index];return url?<img key={index} src={url} alt="" aria-hidden="true" loading="lazy"/>:<span key={index} aria-hidden="true"/>})}</div>
           {mystery.solved || mystery.answer !== null ? <div className="daily-mystery-result"><strong>{mystery.solved ? 'Slika je pogođena' : 'Rešenje slike'}: {mystery.answer}</strong>{mystery.explanation && <p>{mystery.explanation}</p>}</div> : data.historical ? <p className="daily-mystery-hint">Slika nije bila pogođena tokom igre. Rešenje se prikazuje nakon završetka dana.</p> : <><p className="daily-mystery-bonus">Bonus za tačan odgovor sada: <strong>{money.format(mystery.nextBonus)} RSD</strong>{solvedCount<8&&<small>Posle sledećeg izazova: {money.format(mystery.nextBonusAfterOneMore)} RSD</small>}</p>
@@ -147,18 +146,13 @@ export default function DailyMapQuiz() {
           </>}
           </div>
         </section>}
-      </div>
-    </section>
-    <div className="daily-map-content-wrapper daily-map-details-wrapper">
-        <p className="daily-map-attribution">{data.map.attribution}</p>
-        <p className="daily-map-disclaimer">Teritorije su izmišljene za igru i ne predstavljaju administrativne granice. Sloj mape: © OpenStreetMap contributors.</p>
-        <div className="daily-map-legend" aria-label="Legenda mape"><span><i className="legend-empty"/> Neodigrano</span><span><i className="legend-active"/> U toku</span><span><i className="legend-zero"/> Završeno, bez nagrade</span><span><i className="legend-low"/> 1–39%</span><span><i className="legend-mid"/> 40–79%</span><span><i className="legend-high"/> 80–100% · ★</span></div>
-        <div className="daily-city-list" aria-label="Izaberi grad">
+        <details className="daily-map-territories"><summary>Teritorije <span>{data.map.territories.length}</span></summary><div className="daily-map-territories-content"><div className="daily-map-legend" aria-label="Legenda mape"><span><i className="legend-empty"/> Neodigrano</span><span><i className="legend-active"/> U toku</span><span><i className="legend-zero"/> Završeno, bez nagrade</span><span><i className="legend-low"/> 1–39%</span><span><i className="legend-mid"/> 40–79%</span><span><i className="legend-high"/> 80–100% · ★</span></div><div className="daily-city-list" aria-label="Izaberi grad">
           {data.map.territories.map((territory) => <button key={territory.id} type="button" className={`daily-city-option${territory.id===selectedId?' selected':''}`} onClick={() => { setSelectedId(territory.id); setUseJoker(false); setNotice(''); }} aria-pressed={territory.id===selectedId}>
             <span className="daily-city-dot" style={{backgroundColor:territory.color}}/><span className="daily-city-name">{territory.cityName}<small>{territory.areaLabel}</small></span>
             <span className="daily-city-result">{territory.status==='UNPLAYED'?'Dostupno':territory.status==='ACTIVE'?'U toku':`${money.format(territory.reward ?? 0)} RSD${territory.basisPoints===10000?' · ★':''}`}</span>
           </button>)}
-        </div>
-    </div>
+        </div><p className="daily-map-disclaimer">Teritorije su izmišljene i ne predstavljaju administrativne granice.</p></div></details>
+      </div>
+    </section>
   </main>;
 }
