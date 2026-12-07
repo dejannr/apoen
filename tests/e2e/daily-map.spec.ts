@@ -65,10 +65,13 @@ test('daily map layout has no horizontal overflow from 320px through desktop', a
   await page.setExtraHTTPHeaders({ 'x-forwarded-for': `127.0.0.${1 + Date.now() % 200}` });
   await page.goto('/kviz');
   await expect(page.getByRole('heading', { name: 'Izaberi grad' })).toBeVisible();
-  for (const width of [320, 390, 768, 1024, 1440]) {
+  for (const width of [320, 390, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), `horizontal overflow at ${width}px`).toBe(false);
   }
+  const mapWidth = await page.locator('.daily-map-canvas').evaluate((element) => element.getBoundingClientRect().width);
+  const contentWidth = await page.locator('.daily-map-content-wrapper').first().evaluate((element) => element.getBoundingClientRect().width);
+  expect(mapWidth).toBeGreaterThan(contentWidth + 200);
 });
 
 test('desktop map opens territory details and the mystery panel', async ({ page }) => {

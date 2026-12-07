@@ -103,3 +103,19 @@
 @media(prefers-reduced-motion:reduce){
  .daily-map-canvas .apoen-map-pin-halo{transition:none}
 }
+
+/* Keep supporting content in a centered reading column while the map spans the page. */
+.daily-map-page:not(.daily-map-history-page){max-width:none;width:100%;margin:0;padding:0}
+.daily-map-content-wrapper{box-sizing:border-box;width:min(100%,1440px);margin-inline:auto;padding:16px 32px}
+.daily-map-content-wrapper .daily-map-topbar{margin:0 0 12px}
+.daily-map-details-wrapper{padding-top:14px;padding-bottom:32px}
+.daily-map-page .daily-map-main{width:100%;max-width:none;margin:0;padding:0}
+.daily-map-page .daily-map-stage{position:relative;width:100%;margin:0}
+.daily-map-page .daily-map-canvas{width:100%;height:calc(100dvh - 180px);min-height:550px;max-height:none;border-radius:0}
+.daily-map-content-wrapper .daily-map-summary{margin-bottom:0}
+.daily-map-details-wrapper .daily-city-list{margin-top:14px}
+@media(max-width:760px){
+ .daily-map-content-wrapper{padding:10px 12px}
+ .daily-map-details-wrapper{padding-top:12px;padding-bottom:24px}
+ .daily-map-page .daily-map-canvas{height:calc(100dvh - 205px);min-height:360px;border-radius:0}
+}
