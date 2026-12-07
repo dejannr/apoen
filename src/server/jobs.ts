@@ -29,7 +29,7 @@ async function assertSeasonLedger(client: PrismaClient | Prisma.TransactionClien
       SELECT user_id,
              COUNT(*) FILTER (WHERE status <> 'ACTIVE')::int AS completed_attempts,
              COUNT(*) FILTER (WHERE status = 'ACTIVE')::int AS active_attempts,
-             COALESCE(SUM(final_reward * CASE WHEN joker_used THEN 2 ELSE 1 END) FILTER (WHERE status <> 'ACTIVE'), 0)::bigint AS attempt_amount
+             COALESCE(SUM(COALESCE(total_award, final_reward * CASE WHEN joker_used THEN joker_multiplier ELSE 1 END)) FILTER (WHERE status <> 'ACTIVE'), 0)::bigint AS attempt_amount
       FROM attempts
       WHERE season_id = ${seasonId}::uuid
       GROUP BY user_id
@@ -55,10 +55,10 @@ async function assertSeasonLedger(client: PrismaClient | Prisma.TransactionClien
        OR EXISTS (
          SELECT 1 FROM attempts attempt
          WHERE attempt.user_id = users.user_id AND attempt.season_id = ${seasonId}::uuid
-           AND ((SELECT count(*) FROM banknotes note WHERE note.attempt_id=attempt.id) <> CASE WHEN attempt.final_reward=0 THEN 0 WHEN attempt.joker_used THEN 2 ELSE 1 END
-             OR EXISTS(SELECT 1 FROM banknotes note WHERE note.attempt_id=attempt.id AND (note.denomination<>attempt.final_reward OR note.user_id<>attempt.user_id OR note.season_id<>attempt.season_id)))
+           AND ((SELECT count(*) FROM banknotes note LEFT JOIN award_events event ON event.id=note.award_event_id WHERE note.attempt_id=attempt.id OR (event.source_type='CHALLENGE' AND event.source_id=attempt.id)) <> CASE WHEN attempt.final_reward=0 THEN 0 WHEN attempt.joker_used THEN attempt.joker_multiplier ELSE 1 END
+             OR EXISTS(SELECT 1 FROM banknotes note LEFT JOIN award_events event ON event.id=note.award_event_id WHERE (note.attempt_id=attempt.id OR (event.source_type='CHALLENGE' AND event.source_id=attempt.id)) AND (note.denomination<>attempt.final_reward OR note.user_id<>attempt.user_id OR note.season_id<>attempt.season_id)))
        )
-       OR EXISTS (SELECT 1 FROM daily_puzzle_guesses g WHERE g.user_id=users.user_id AND g.season_id=${seasonId}::uuid AND ((g.reward=0 AND EXISTS(SELECT 1 FROM banknotes b WHERE b.puzzle_guess_id=g.id)) OR (g.reward>0 AND NOT EXISTS(SELECT 1 FROM banknotes b WHERE b.puzzle_guess_id=g.id AND b.denomination=g.reward AND b.user_id=g.user_id AND b.season_id=g.season_id))))
+       OR EXISTS (SELECT 1 FROM daily_puzzle_guesses g WHERE g.user_id=users.user_id AND g.season_id=${seasonId}::uuid AND ((g.reward=0 AND (EXISTS(SELECT 1 FROM banknotes b WHERE b.puzzle_guess_id=g.id) OR EXISTS(SELECT 1 FROM banknotes b JOIN award_events e ON e.id=b.award_event_id WHERE e.source_type='MYSTERY' AND e.source_id=g.id))) OR (g.reward>0 AND NOT (EXISTS(SELECT 1 FROM banknotes b WHERE b.puzzle_guess_id=g.id AND b.denomination=g.reward AND b.user_id=g.user_id AND b.season_id=g.season_id) OR EXISTS(SELECT 1 FROM banknotes b JOIN award_events e ON e.id=b.award_event_id WHERE e.source_type='MYSTERY' AND e.source_id=g.id AND b.user_id=g.user_id AND b.season_id=g.season_id AND e.total_amount=g.reward AND b.denomination>0)))))
   `;
   if (mismatches.length) throw new Error(`LEDGER_RECONCILIATION_FAILED:${mismatches.map((row) => row.user_id).join(',')}`);
 }

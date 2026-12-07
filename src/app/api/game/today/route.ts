@@ -26,7 +26,7 @@ async function loadToday(userId: string, day: string, year: number, month: numbe
             select: {
               id: true, position: true, half: true, mode: true, title: true,
               category: { select: { name: true } },
-              attempts: { where: { userId }, select: { id: true, status: true, finalReward: true, finishedAt: true, jokerUsed: true } },
+              attempts: { where: { userId }, select: { id: true, status: true, finalReward: true, totalAward: true, jokerMultiplier: true, finishedAt: true, jokerUsed: true } },
             },
           },
           puzzle: { select: { assetId: true } },
@@ -91,12 +91,12 @@ async function getTodayResponse(request?: Request) {
         category: challenge.category.name,
         status: challenge.attempts[0]?.status ?? 'NOT_STARTED',
         attemptId: challenge.attempts[0]?.id ?? null,
-        reward: challenge.attempts[0]?.finalReward === null || challenge.attempts[0]?.finalReward === undefined ? null : challenge.attempts[0].finalReward * (challenge.attempts[0].jokerUsed ? 2 : 1),
+        reward: challenge.attempts[0]?.finalReward === null || challenge.attempts[0]?.finalReward === undefined ? null : challenge.attempts[0].totalAward ?? challenge.attempts[0].finalReward * (challenge.attempts[0].jokerUsed ? challenge.attempts[0].jokerMultiplier : 1),
         jokerUsed: challenge.attempts[0]?.jokerUsed ?? false,
       })),
     })),
     joker: { position: jokerState?.jokerPosition ?? null, used: Boolean(jokerState?.jokerUsedAt) },
-    puzzle: set?.puzzle ? {
+    puzzle: set?.puzzle && !set.mapVersionId ? {
       imageUrl: `/api/assets/${set.puzzle.assetId}`,
       revealedCount,
       revealOrder: puzzleRevealOrder(userId, set.id),

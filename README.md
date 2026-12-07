@@ -54,6 +54,26 @@ npm run content:publish -- --date YYYY-MM-DD
 
 Nova sezona mora imati tier redni broj 1 sa pragom 0 i rastuće pragove, u granicama maksimalne zarade tog meseca. Dnevni set mora imati osam izazova, po jedan od sva četiri formata u svakom poluvremenu. Publish servis proverava dostižnost najviše nagrade, apoene, odgovore i format-specifična pravila.
 
+## Dnevni kviz sa mapom
+
+Objavljena dnevna igra ima osam izazova raspoređenih po gradovima, jedan dnevni
+džoker, misterioznu sliku sa privatnim server-side pločicama i pregled prethodnih
+dana na `/kviz/istorija`. Podesi map provider preko `NEXT_PUBLIC_MAP_TILE_URL`,
+`NEXT_PUBLIC_MAP_TILE_ATTRIBUTION` i `NEXT_PUBLIC_MAP_TILE_MAX_ZOOM`; podrazumevani
+sloj koristi OpenStreetMap i prikazuje obaveznu atribuciju. Ako pločice mape ne
+rade, gradovi i teritorije ostaju dostupni na neutralnoj podlozi.
+
+Seed mape se pokreće jednom po bazi pomoću `npm run db:seed:map`. Da pripremiš
+budući draft kopiranjem pitanja i slike iz postojećeg dana, pokreni:
+
+```sh
+npm run content:prepare-map -- --source 2026-12-05 --date 2026-12-07
+```
+
+Komanda zahteva postojeći draft za ciljni datum i aktivnog administratora; kopira
+izazove i privatno pravi 80 pločica slike, dodeljuje osam gradova i objavljuje set
+tek nakon server-side validacije. Objavljeni set, pravila i mapa su nepromenljivi.
+
 ## Lokalni reset lozinke
 
 `MAIL_MODE=local` piše link u `.local-mail.log` (gitignore). Endpoint uvek vraća generički odgovor. Reset token je jednokratan, čuva se kao hash i važi 30 minuta.

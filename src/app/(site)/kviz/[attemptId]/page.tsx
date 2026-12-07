@@ -13,6 +13,7 @@ type Review = { mode: string; details: { selected?: ReviewOption[]; correct?: Re
 
 type Snapshot = {
   attemptId: string;
+  mapGame?: boolean;
   position: number;
   status: string;
   revision: number;
@@ -29,7 +30,7 @@ type Snapshot = {
   canCashOut: boolean;
   rewardLadder: { label: string; reward: number }[];
   jokerUsed?: boolean;
-  result?: { reward: number | null; payout: number; jokerUsed: boolean; reason: string | null; finishedAt: string | null } | null;
+  result?: { reward: number | null; payout: number; jokerUsed: boolean; jokerMultiplier?: number; reason: string | null; finishedAt: string | null } | null;
   review?: Review | null;
 };
 
@@ -218,9 +219,9 @@ export default function AttemptPage({ params }: { params: Promise<{ attemptId: s
 
       {finished && <div className={`inline-result ${resultTone}`} role="status">
         <div><strong className="inline-result-title">{resultMessage}</strong><span>Osvojeno: {money.format(snapshot.result?.payout ?? resultAmount)} RSD</span></div>
-        {snapshot.result?.jokerUsed && <p className="joker-active">Džoker · nagrada ×2</p>}
-        <RewardReveal amount={resultAmount} count={snapshot.result?.jokerUsed ? 2 : 1} />
-        <Link className="button button-with-icon" href="/kviz">{snapshot.position < 8 ? 'Dalje' : 'Pogledaj konačan rezultat'}<ArrowRight className="ui-icon" aria-hidden="true" /></Link>
+        {snapshot.result?.jokerUsed && <p className="joker-active">Džoker · nagrada ×{snapshot.result.jokerMultiplier ?? 2}</p>}
+        <RewardReveal amount={resultAmount} count={snapshot.result?.jokerUsed ? snapshot.result.jokerMultiplier ?? 2 : 1} />
+        <Link className="button button-with-icon" href="/kviz">{snapshot.mapGame ? 'Nazad na mapu' : snapshot.position < 8 ? 'Dalje' : 'Pogledaj konačan rezultat'}<ArrowRight className="ui-icon" aria-hidden="true" /></Link>
       </div>}
     </section>
     {leaveWarning && <div className="leave-backdrop"><section className="leave-dialog" role="dialog" aria-modal="true" aria-labelledby="leave-title">

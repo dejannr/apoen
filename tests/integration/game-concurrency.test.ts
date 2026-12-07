@@ -18,6 +18,13 @@ async function todayEdge() {
   return db.challenge.findFirstOrThrow({ where: { mode: 'EDGE', dailySet: { status: 'PUBLISHED', playDate: today, season: { status: 'PUBLISHED' } } }, include: { options: { orderBy: { sortOrder: 'asc' } } } });
 }
 
+async function attemptBanknoteCount(attemptId: string) {
+  return db.banknote.count({ where: { OR: [
+    { attemptId },
+    { awardEvent: { sourceType: 'CHALLENGE', sourceId: attemptId } },
+  ] } });
+}
+
 describe('game transaction concurrency', () => {
   it('returns one stable attempt for concurrent starts', async () => {
     const user = await player();
@@ -41,7 +48,7 @@ describe('game transaction concurrency', () => {
     await db.attempt.update({ where: { id: started.attempt.id }, data: { startedAt: new Date(Date.now() - 2000), expiresAt: new Date(Date.now() - 1000) } });
     const after = await attemptSnapshot(user.id, started.attempt.id, db);
     expect(after.status).toBe('EXPIRED');
-    expect(await db.banknote.count({ where: { attemptId: started.attempt.id } })).toBe(0);
+    expect(await attemptBanknoteCount(started.attempt.id)).toBe(0);
     expect(await db.attemptAction.count({ where: { attemptId: started.attempt.id } })).toBe(1);
     expect(await db.seasonTotal.findUnique({ where: { userId_seasonId: { userId: user.id, seasonId: challenge.seasonId } } })).toMatchObject({ totalAmount: 0, completedCount: 1 });
   });
@@ -63,7 +70,7 @@ describe('game transaction concurrency', () => {
     const first = await applyGameAction(user.id, started.attempt.id, input, db);
     const replay = await applyGameAction(user.id, started.attempt.id, input, db);
     expect(replay).toEqual(first);
-    expect(await db.banknote.count({ where: { attemptId: started.attempt.id } })).toBe(1);
+    expect(await attemptBanknoteCount(started.attempt.id)).toBe(1);
     expect(await db.attemptAction.count({ where: { attemptId: started.attempt.id } })).toBe(1);
     expect(await db.seasonTotal.findUnique({ where: { userId_seasonId: { userId: user.id, seasonId: challenge.seasonId } } })).toMatchObject({ totalAmount: 5000, completedCount: 1 });
   });
@@ -77,9 +84,32 @@ describe('game transaction concurrency', () => {
     for (let i = 0; i < values.length; i++) for (let j = i + 1; j < values.length; j++) if (values[i].value + values[j].value === 100n) selection = [values[i].id, values[j].id];
     expect(selection).toBeDefined();
     await Promise.allSettled(Array.from({ length: 20 }, () => applyGameAction(user.id, started.attempt.id, { requestId: randomUUID(), expectedRevision: 0, kind: 'SUBMIT_SELECTION', payload: { optionIds: selection! } }, db)));
-    expect(await db.banknote.count({ where: { attemptId: started.attempt.id } })).toBe(1);
+    expect(await attemptBanknoteCount(started.attempt.id)).toBe(1);
     expect(await db.attemptAction.count({ where: { attemptId: started.attempt.id } })).toBe(1);
     expect(await db.seasonTotal.findUnique({ where: { userId_seasonId: { userId: user.id, seasonId: challenge.seasonId } } })).toMatchObject({ totalAmount: 5000, completedCount: 1 });
+  });
+
+  it('awards the configured map joker multiplier through the banknote ledger', async () => {
+    const user = await player();
+    const challenge = await todayEdge();
+    const requestId = randomUUID();
+    const started = await startAttempt(user.id, challenge.id, { requestId, useJoker: true }, db);
+    const replay = await startAttempt(user.id, challenge.id, { requestId, useJoker: false }, db);
+    expect(replay.attempt.id).toBe(started.attempt.id);
+    expect(started.attempt.jokerUsed).toBe(true);
+    expect(started.attempt.jokerMultiplier).toBe(3);
+    const config = challenge.publicConfig as { target: string };
+    const values = challenge.options.map((option) => ({ id: option.id, value: option.numericValue! }));
+    const selected = values.find((left) => values.some((right) => right.id !== left.id && left.value + right.value === BigInt(config.target)));
+    expect(selected).toBeDefined();
+    const partner = values.find((right) => right.id !== selected!.id && selected!.value + right.value === BigInt(config.target));
+    const result = await applyGameAction(user.id, started.attempt.id, { requestId: randomUUID(), expectedRevision: 0, kind: 'SUBMIT_SELECTION', payload: { optionIds: [selected!.id, partner!.id] } }, db);
+    expect((result as { result: { reward: number; payout: number } }).result).toMatchObject({ reward: 5000, payout: 15000 });
+    const event = await db.awardEvent.findUniqueOrThrow({ where: { sourceType_sourceId: { sourceType: 'CHALLENGE', sourceId: started.attempt.id } }, include: { banknotes: true } });
+    expect(event.totalAmount).toBe(15000);
+    expect(event.banknotes).toHaveLength(3);
+    expect(event.banknotes.reduce((sum, note) => sum + note.denomination, 0)).toBe(15000);
+    expect(await db.dailyPlayerState.findUnique({ where: { userId_dailySetId: { userId: user.id, dailySetId: challenge.dailySetId } } })).toMatchObject({ completedCount: 1, baseEarned: 5000, jokerUsedCount: 1 });
   });
 
   it('closes an ended season once and snapshots RANK ties into collectibles', async () => {

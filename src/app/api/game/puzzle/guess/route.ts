@@ -21,8 +21,9 @@ export async function POST(request: Request) {
   if (!body.success) return NextResponse.json({ error: 'INVALID_INPUT' }, { status: 400 });
   try {
     const day = belgradeDate();
-    const set = await db.dailySet.findFirst({ where: { playDate: new Date(`${day}T00:00:00Z`), status: 'PUBLISHED', season: { status: 'PUBLISHED' } }, select: { id: true } });
+    const set = await db.dailySet.findFirst({ where: { playDate: new Date(`${day}T00:00:00Z`), status: 'PUBLISHED', season: { status: 'PUBLISHED' } }, select: { id: true, mapVersionId: true } });
     if (!set) return NextResponse.json({ error: 'NOT_AVAILABLE' }, { status: 404 });
+    if (set.mapVersionId) return NextResponse.json({ error: 'USE_DAILY_MYSTERY_GUESS' }, { status: 410, headers: { 'Cache-Control': 'private, no-store' } });
     const outcome = await db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM daily_sets WHERE id=${set.id}::uuid FOR UPDATE`;
       const lockedSet = await tx.dailySet.findFirst({ where: { id: set.id, status: 'PUBLISHED', season: { status: 'PUBLISHED' } }, include: { puzzle: true } });

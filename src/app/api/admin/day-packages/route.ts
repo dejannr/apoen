@@ -9,6 +9,8 @@ import { sameOrigin } from '@/server/http';
 import { belgradeDate, belgradeMidnightUtc, isFutureBelgradeDate } from '@/server/calendar';
 import { validateChallengeContent } from '@/domain/content-validation';
 import { validateSeason } from '@/server/content';
+import { writePuzzleTiles } from '@/server/puzzle-tiles';
+import { tilePermutation } from '@/server/daily-map';
 
 export const runtime = 'nodejs';
 
@@ -32,7 +34,10 @@ const packageSchema = z.object({
   setId: z.string().uuid().optional(),
   playDate: z.string().date(),
   puzzleAnswer: z.string().trim().min(2).max(80).optional(),
-  acceptedAnswers: z.array(z.string().trim().min(1).max(80)).max(20).default([]),
+  puzzleExplanation: z.string().trim().max(500).default(''),
+  puzzleTileRows: z.number().int().min(1).max(20).default(8),
+  puzzleTileColumns: z.number().int().min(1).max(20).default(10),
+  acceptedAnswers: z.array(z.string().trim().min(1).max(160)).max(30).default([]),
   questions: z.array(challengeSchema).max(8).default([]),
 });
 
@@ -87,9 +92,10 @@ async function savePackage(request: Request, updating: boolean) {
   const parsed = packageSchema.safeParse(decoded);
   if (!parsed.success) return NextResponse.json({ error: 'INVALID_PACKAGE', details: parsed.error.flatten() }, { status: 400 });
   if (updating !== Boolean(parsed.data.setId)) return NextResponse.json({ error: 'INVALID_PACKAGE' }, { status: 400 });
-  if (parsed.data.playDate <= belgradeDate()) return NextResponse.json({ error: 'ONLY_FUTURE_DATES' }, { status: 422 });
+  if (parsed.data.playDate < belgradeDate()) return NextResponse.json({ error: 'PAST_DATES_NOT_EDITABLE' }, { status: 422 });
   const existing = parsed.data.setId ? await db.dailySet.findUnique({ where: { id: parsed.data.setId }, include: { puzzle: true } }) : null;
-  if (updating && (!existing || existing.status !== 'DRAFT' || !isFutureBelgradeDate(existing.playDate) || existing.playDate.toISOString().slice(0, 10) !== parsed.data.playDate)) return NextResponse.json({ error: 'ONLY_FUTURE_DRAFTS_CAN_BE_EDITED' }, { status: 409 });
+  if (updating && (!existing || existing.status !== 'DRAFT' || existing.playDate.toISOString().slice(0, 10) < belgradeDate() || existing.playDate.toISOString().slice(0, 10) !== parsed.data.playDate)) return NextResponse.json({ error: 'ONLY_UNPLAYED_DRAFTS_CAN_BE_EDITED' }, { status: 409 });
+  if (updating && (await db.attempt.count({ where: { challenge: { dailySetId: existing!.id } } }) || await db.dailyPuzzleGuess.count({ where: { dailySetId: existing!.id } }))) return NextResponse.json({ error: 'SET_ALREADY_PLAYED' }, { status: 409 });
   if (new Set(parsed.data.questions.map((q) => q.position)).size !== parsed.data.questions.length) return NextResponse.json({ error: 'DUPLICATE_QUESTION_POSITION' }, { status: 422 });
   const hasUpload = file instanceof File && file.size > 0;
   const hasAnswer = Boolean(parsed.data.puzzleAnswer?.trim());
@@ -125,28 +131,17 @@ async function savePackage(request: Request, updating: boolean) {
       }) : null;
       const assetId = asset?.id ?? existing?.puzzle?.assetId;
       let season = existing ? await tx.season.findUnique({ where: { id: existing.seasonId }, include: { tiers: true } }) : await tx.season.findUnique({ where: { year_month: { year, month } }, include: { tiers: true } });
-  if (!season && !existing) {
-        season = await tx.season.create({ data: {
-          year, month, startsAt: belgradeMidnightUtc(year, month, 1), endsAt: belgradeMidnightUtc(year, month + 1, 1),
-          collectibleTheme: `Kolekcija ${String(month).padStart(2, '0')}/${year}`, createdBy: actor.user.id,
-          ...(assetId ? { tiers: { create: { tierNo: 1, thresholdAmount: 0, tierName: 'Početni nivo', description: 'Predmet dnevnog kviza', assetId, assetAlt: parsed.data.puzzleAnswer ?? 'Dnevna zagonetka' } } } : {}),
-        }, include: { tiers: true } });
-      } else if (season?.status === 'CLOSED') {
+      if (!season && !existing) throw new Error('SEASON_NOT_CONFIGURED');
+      if (season?.status === 'CLOSED') {
         throw new Error('SEASON_CLOSED');
-      } else if (assetId && season && season.status === 'DRAFT' && season.tiers.length === 0) {
-        await tx.collectibleTier.create({ data: { seasonId: season.id, tierNo: 1, thresholdAmount: 0, tierName: 'Početni nivo', description: 'Predmet dnevnog kviza', assetId, assetAlt: parsed.data.puzzleAnswer ?? 'Dnevna zagonetka' } });
-        season = await tx.season.findUniqueOrThrow({ where: { id: season.id }, include: { tiers: true } });
       }
-      if (!season) throw new Error('SEASON_CLOSED');
-      if (assetId && season.status === 'DRAFT') {
-        const checked = await validateSeason(tx, season.id);
-        if (checked.errors.length) throw new Error(`SEASON_INVALID:${checked.errors.join(' ')}`);
-        await tx.season.update({ where: { id: season.id }, data: { status: 'PUBLISHED', publishedAt: new Date() } });
-      }
+      if (!season) throw new Error('SEASON_NOT_CONFIGURED');
+      if (assetId && await tx.collectibleTier.count({ where: { assetId } })) throw new Error('MYSTERY_IMAGE_MUST_BE_PRIVATE');
       const categoryIds = [...new Set(parsed.data.questions.map((q) => q.categoryId))];
       const categories = await tx.category.findMany({ where: { id: { in: categoryIds }, isActive: true }, select: { id: true } });
       if (categories.length !== categoryIds.length) throw new Error('INVALID_CATEGORY');
       const set = existing ?? await tx.dailySet.create({ data: { seasonId: season.id, playDate: date, createdBy: actor.user.id } });
+      if (existing && parsed.data.questions.length) await tx.dailyTerritoryChallenge.deleteMany({ where: { dailySetId: set.id } });
       if (existing) {
         const positions = parsed.data.questions.map((question) => question.position);
         const ids = (await tx.challenge.findMany({ where: { dailySetId: set.id, position: { in: positions } }, select: { id: true } })).map((item) => item.id);
@@ -157,10 +152,13 @@ async function savePackage(request: Request, updating: boolean) {
       if (assetId && parsed.data.puzzleAnswer) {
         const puzzle = await tx.dailyPuzzle.upsert({
           where: { dailySetId: set.id },
-          create: { dailySetId: set.id, assetId, answer: parsed.data.puzzleAnswer, acceptedAnswers: [...new Set(parsed.data.acceptedAnswers)] },
-          update: { assetId, answer: parsed.data.puzzleAnswer, acceptedAnswers: [...new Set(parsed.data.acceptedAnswers)] },
+          create: { dailySetId: set.id, assetId, answer: parsed.data.puzzleAnswer, explanation: parsed.data.puzzleExplanation, acceptedAnswers: [...new Set(parsed.data.acceptedAnswers)], tileRows: parsed.data.puzzleTileRows, tileColumns: parsed.data.puzzleTileColumns, revealOrder: tilePermutation(parsed.data.puzzleTileRows * parsed.data.puzzleTileColumns, undefined, set.id) },
+          update: { assetId, answer: parsed.data.puzzleAnswer, explanation: parsed.data.puzzleExplanation, acceptedAnswers: [...new Set(parsed.data.acceptedAnswers)], tileRows: parsed.data.puzzleTileRows, tileColumns: parsed.data.puzzleTileColumns, revealOrder: tilePermutation(parsed.data.puzzleTileRows * parsed.data.puzzleTileColumns, undefined, set.id) },
         });
         puzzleId = puzzle.id;
+        const puzzleAsset = imageBytes ? { bytes: new Uint8Array(imageBytes) } : await tx.mediaAsset.findUnique({ where: { id: assetId }, select: { bytes: true } });
+        if (!puzzleAsset) throw new Error('IMAGE_REQUIRED');
+        await writePuzzleTiles(tx, puzzle.id, puzzleAsset.bytes, puzzle.tileRows, puzzle.tileColumns);
       }
       await Promise.all(parsed.data.questions.map((input) => {
         const q = questionData(input);
@@ -175,13 +173,13 @@ async function savePackage(request: Request, updating: boolean) {
       }));
       const savedCount = await tx.challenge.count({ where: { dailySetId: set.id } });
       await tx.adminAudit.create({ data: { actorId: actor.user.id, action: existing ? 'EDIT' : 'CREATE', entityType: 'DAILY_SET', entityId: set.id, details: { playDate: parsed.data.playDate, puzzleId, packaged: true } } });
-      return { set, puzzleId, assetId: puzzleId ? assetId : existing?.puzzle?.assetId ?? null, savedCount };
+      return { set, puzzleId, assetId: puzzleId ? assetId : existing?.puzzle?.assetId ?? null, savedCount, tileCount: puzzleId && assetId ? parsed.data.puzzleTileRows * parsed.data.puzzleTileColumns : 0 };
     }, { isolationLevel: 'Serializable' });
-    return NextResponse.json({ id: result.set.id, status: result.set.status, playDate: parsed.data.playDate, puzzleId: result.puzzleId, assetId: result.assetId, savedQuestionCount: result.savedCount }, { status: updating ? 200 : 201 });
+    return NextResponse.json({ id: result.set.id, status: result.set.status, playDate: parsed.data.playDate, puzzleId: result.puzzleId, assetId: result.assetId, savedQuestionCount: result.savedCount, tileCount: result.tileCount }, { status: updating ? 200 : 201 });
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
     if (message.startsWith('SEASON_INVALID:')) return NextResponse.json({ error: 'SEASON_NEEDS_ATTENTION', details: message.slice(15) }, { status: 422 });
-    if (['SEASON_CLOSED', 'INVALID_CATEGORY'].includes(message)) return NextResponse.json({ error: message }, { status: 422 });
+    if (['SEASON_CLOSED', 'SEASON_NOT_CONFIGURED', 'INVALID_CATEGORY', 'MYSTERY_IMAGE_MUST_BE_PRIVATE'].includes(message)) return NextResponse.json({ error: message }, { status: 422 });
     if (message === 'IMAGE_REQUIRED') return NextResponse.json({ error: message }, { status: 400 });
     if (message.startsWith('QUESTION_')) return NextResponse.json({ error: 'INVALID_QUESTION', details: message.slice(message.indexOf(':') + 1) }, { status: 422 });
     if (message.includes('Unique constraint')) return NextResponse.json({ error: 'DATE_OR_IMAGE_ALREADY_USED' }, { status: 409 });

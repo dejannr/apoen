@@ -13,7 +13,9 @@ export async function GET() {
     orderBy: { playDate: 'desc' },
     include: {
       season: { select: { year: true, month: true, collectibleTheme: true } },
-      puzzle: { select: { assetId: true, answer: true, acceptedAnswers: true } },
+      mapVersion: { select: { id: true, name: true, version: true, attribution: true } },
+      territoryChallenges: { include: { territory: { select: { id: true, cityName: true, displayOrder: true } } } },
+      puzzle: { select: { assetId: true, answer: true, acceptedAnswers: true, explanation: true, tileRows: true, tileColumns: true, _count: { select: { tiles: true } } } },
       challenges: {
         orderBy: { position: 'asc' },
         include: {
@@ -22,14 +24,14 @@ export async function GET() {
           _count: { select: { attempts: true } },
         },
       },
-      _count: { select: { challenges: true } },
+      _count: { select: { challenges: true, territoryChallenges: true } },
     },
   });
 
   return NextResponse.json(rows.map((set) => ({
     ...set,
     editableAfterToday: isFutureBelgradeDate(set.playDate),
-    dailyQuizComplete: Boolean(set.puzzle?.answer?.trim()) && set.challenges.length === 8,
+    dailyQuizComplete: Boolean(set.puzzle?.answer?.trim()) && set.challenges.length === 8 && Boolean(set.mapVersionId) && Boolean(set.rulesSnapshot) && set.territoryChallenges.length === 8 && Boolean(set.puzzle && set.puzzle._count.tiles === set.puzzle.tileRows * set.puzzle.tileColumns),
     challenges: set.challenges.map((challenge) => ({
       ...challenge,
       options: challenge.options.map((option) => ({ ...option, numericValue: option.numericValue?.toString() ?? null })),

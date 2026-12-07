@@ -66,6 +66,7 @@ export async function claimGuestProgress(token: string, userId: string, client: 
       await tx.attempt.updateMany({ where: { id: { in: guestAttempts.map((a) => a.id) }, userId: guest.id }, data: { userId } });
       await tx.dailyPuzzleGuess.updateMany({ where: { id: { in: guestPuzzleGuesses.map((g) => g.id) }, userId: guest.id }, data: { userId } });
       await tx.dailyPlayerState.updateMany({ where: { userId: guest.id, dailySetId: { in: guestStates.map((state) => state.dailySetId) } }, data: { userId } });
+      await tx.awardEvent.updateMany({ where: { userId: guest.id }, data: { userId } });
       await tx.banknote.updateMany({ where: { userId: guest.id }, data: { userId } });
       const totals = await tx.seasonTotal.findMany({ where: { userId: guest.id } });
       for (const total of totals) {

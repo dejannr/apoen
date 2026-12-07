@@ -70,6 +70,16 @@ enum CityCoordinateKind {
   ADMINISTRATIVE_AREA
 }
 
+enum MapVersionStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum AwardSourceType {
+  CHALLENGE
+  MYSTERY
+}
+
 model User {
   id                String               @id @default(uuid()) @db.Uuid
   email             String               @unique
@@ -98,6 +108,7 @@ model User {
   dailyPlayerStates DailyPlayerState[]
   puzzleGuesses     DailyPuzzleGuess[]
   audit             AdminAudit[]
+  awardEvents       AwardEvent[]
 
   @@index([isGuest, guestPlayDate], map: "users_guest_play_date_idx")
   @@index([cityKey])
@@ -167,6 +178,7 @@ model Season {
   collectibles     UserCollectible[]
   banknotes        Banknote[]
   puzzleGuesses    DailyPuzzleGuess[]
+  awardEvents      AwardEvent[]
 
   @@unique([year, month])
   @@map("seasons")
@@ -210,20 +222,25 @@ model CollectibleTier {
 }
 
 model DailySet {
-  id            String             @id @default(uuid()) @db.Uuid
-  seasonId      String             @map("season_id") @db.Uuid
-  playDate      DateTime           @unique @map("play_date") @db.Date
-  status        SetStatus          @default(DRAFT)
-  createdBy     String             @map("created_by") @db.Uuid
-  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt     DateTime           @updatedAt @map("updated_at") @db.Timestamptz
-  publishedAt   DateTime?          @map("published_at") @db.Timestamptz
-  creator       User               @relation(fields: [createdBy], references: [id], onDelete: Restrict)
-  season        Season             @relation(fields: [seasonId], references: [id], onDelete: Restrict)
-  challenges    Challenge[]
-  puzzle        DailyPuzzle?
-  playerStates  DailyPlayerState[]
-  puzzleGuesses DailyPuzzleGuess[]
+  id                  String                    @id @default(uuid()) @db.Uuid
+  seasonId            String                    @map("season_id") @db.Uuid
+  playDate            DateTime                  @unique @map("play_date") @db.Date
+  status              SetStatus                 @default(DRAFT)
+  createdBy           String                    @map("created_by") @db.Uuid
+  createdAt           DateTime                  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime                  @updatedAt @map("updated_at") @db.Timestamptz
+  publishedAt         DateTime?                 @map("published_at") @db.Timestamptz
+  mapVersionId        String?                   @map("map_version_id") @db.Uuid
+  rulesSnapshot       Json?                     @map("rules_snapshot")
+  creator             User                      @relation(fields: [createdBy], references: [id], onDelete: Restrict)
+  season              Season                    @relation(fields: [seasonId], references: [id], onDelete: Restrict)
+  challenges          Challenge[]
+  puzzle              DailyPuzzle?
+  playerStates        DailyPlayerState[]
+  puzzleGuesses       DailyPuzzleGuess[]
+  mapVersion          MapVersion?               @relation(fields: [mapVersionId], references: [id], onDelete: Restrict)
+  territoryChallenges DailyTerritoryChallenge[]
+  awardEvents         AwardEvent[]
 
   @@unique([id, seasonId])
   @@index([seasonId, playDate])
@@ -243,27 +260,28 @@ model Category {
 }
 
 model Challenge {
-  id            String            @id @default(uuid()) @db.Uuid
-  dailySetId    String            @map("daily_set_id") @db.Uuid
-  seasonId      String            @map("season_id") @db.Uuid
-  position      Int
-  half          Int
-  mode          Mode
-  categoryId    String            @map("category_id") @db.Uuid
-  title         String
-  prompt        String
-  publicConfig  Json              @map("public_config")
-  rewardRules   Json              @map("reward_rules")
-  schemaVersion Int               @default(1) @map("schema_version")
-  timeLimitSec  Int               @map("time_limit_sec")
-  explanation   String
-  sourceRefs    Json              @map("source_refs")
-  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt     DateTime          @updatedAt @map("updated_at") @db.Timestamptz
-  dailySet      DailySet          @relation(fields: [dailySetId, seasonId], references: [id, seasonId], onDelete: Restrict)
-  category      Category          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  options       ChallengeOption[]
-  attempts      Attempt[]
+  id                  String                   @id @default(uuid()) @db.Uuid
+  dailySetId          String                   @map("daily_set_id") @db.Uuid
+  seasonId            String                   @map("season_id") @db.Uuid
+  position            Int
+  half                Int
+  mode                Mode
+  categoryId          String                   @map("category_id") @db.Uuid
+  title               String
+  prompt              String
+  publicConfig        Json                     @map("public_config")
+  rewardRules         Json                     @map("reward_rules")
+  schemaVersion       Int                      @default(1) @map("schema_version")
+  timeLimitSec        Int                      @map("time_limit_sec")
+  explanation         String
+  sourceRefs          Json                     @map("source_refs")
+  createdAt           DateTime                 @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime                 @updatedAt @map("updated_at") @db.Timestamptz
+  dailySet            DailySet                 @relation(fields: [dailySetId, seasonId], references: [id, seasonId], onDelete: Restrict)
+  category            Category                 @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  options             ChallengeOption[]
+  attempts            Attempt[]
+  territoryAssignment DailyTerritoryChallenge?
 
   @@unique([dailySetId, position])
   @@unique([id, seasonId])
@@ -287,28 +305,33 @@ model ChallengeOption {
 }
 
 model Attempt {
-  id           String          @id @default(uuid()) @db.Uuid
-  userId       String          @map("user_id") @db.Uuid
-  challengeId  String          @map("challenge_id") @db.Uuid
-  seasonId     String          @map("season_id") @db.Uuid
-  status       AttemptStatus   @default(ACTIVE)
-  startedAt    DateTime        @map("started_at") @db.Timestamptz
-  expiresAt    DateTime        @map("expires_at") @db.Timestamptz
-  finishedAt   DateTime?       @map("finished_at") @db.Timestamptz
-  endReason    EndReason?      @map("end_reason")
-  correctCount Int             @default(0) @map("correct_count")
-  stateJson    Json            @map("state_json")
-  revision     Int             @default(0)
-  finalReward  Int?            @map("final_reward")
-  jokerUsed    Boolean         @default(false) @map("joker_used")
-  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz
-  user         User            @relation(fields: [userId], references: [id], onDelete: Restrict)
-  challenge    Challenge       @relation(fields: [challengeId, seasonId], references: [id, seasonId], onDelete: Restrict)
-  actions      AttemptAction[]
-  banknotes    Banknote[]
+  id              String          @id @default(uuid()) @db.Uuid
+  userId          String          @map("user_id") @db.Uuid
+  challengeId     String          @map("challenge_id") @db.Uuid
+  seasonId        String          @map("season_id") @db.Uuid
+  status          AttemptStatus   @default(ACTIVE)
+  startedAt       DateTime        @map("started_at") @db.Timestamptz
+  expiresAt       DateTime        @map("expires_at") @db.Timestamptz
+  finishedAt      DateTime?       @map("finished_at") @db.Timestamptz
+  endReason       EndReason?      @map("end_reason")
+  correctCount    Int             @default(0) @map("correct_count")
+  stateJson       Json            @map("state_json")
+  revision        Int             @default(0)
+  finalReward     Int?            @map("final_reward")
+  jokerUsed       Boolean         @default(false) @map("joker_used")
+  jokerMultiplier Int             @default(2) @map("joker_multiplier")
+  baseAward       Int?            @map("base_award")
+  totalAward      Int?            @map("total_award")
+  startRequestId  String?         @map("start_request_id") @db.Uuid
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  user            User            @relation(fields: [userId], references: [id], onDelete: Restrict)
+  challenge       Challenge       @relation(fields: [challengeId, seasonId], references: [id, seasonId], onDelete: Restrict)
+  actions         AttemptAction[]
+  banknotes       Banknote[]
 
   @@unique([userId, challengeId])
   @@unique([id, userId, seasonId])
+  @@unique([userId, startRequestId])
   @@index([status, expiresAt])
   @@map("attempts")
 }
@@ -335,6 +358,8 @@ model Banknote {
   attemptId     String?           @map("attempt_id") @db.Uuid
   puzzleGuessId String?           @map("puzzle_guess_id") @db.Uuid
   issueNo       Int               @default(1) @map("issue_no")
+  awardEventId  String?           @map("award_event_id") @db.Uuid
+  ordinal       Int               @default(1)
   userId        String            @map("user_id") @db.Uuid
   seasonId      String            @map("season_id") @db.Uuid
   denomination  Int
@@ -343,59 +368,158 @@ model Banknote {
   puzzleGuess   DailyPuzzleGuess? @relation(fields: [puzzleGuessId], references: [id], onDelete: Restrict)
   user          User              @relation(fields: [userId], references: [id], onDelete: Restrict)
   season        Season            @relation(fields: [seasonId], references: [id], onDelete: Restrict)
+  awardEvent    AwardEvent?       @relation(fields: [awardEventId], references: [id], onDelete: Restrict)
 
   @@unique([attemptId, issueNo])
   @@unique([puzzleGuessId])
+  @@unique([awardEventId, ordinal])
   @@index([userId, seasonId, denomination])
   @@map("banknotes")
 }
 
 model DailyPuzzle {
-  id              String     @id @default(uuid()) @db.Uuid
-  dailySetId      String     @unique @map("daily_set_id") @db.Uuid
-  assetId         String     @unique @map("asset_id") @db.Uuid
+  id              String            @id @default(uuid()) @db.Uuid
+  dailySetId      String            @unique @map("daily_set_id") @db.Uuid
+  assetId         String            @unique @map("asset_id") @db.Uuid
   answer          String
-  acceptedAnswers Json       @default("[]") @map("accepted_answers")
-  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz
-  dailySet        DailySet   @relation(fields: [dailySetId], references: [id], onDelete: Restrict)
-  asset           MediaAsset @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  explanation     String            @default("")
+  acceptedAnswers Json              @default("[]") @map("accepted_answers")
+  tileRows        Int               @default(8) @map("tile_rows")
+  tileColumns     Int               @default(10) @map("tile_columns")
+  revealOrder     Json              @default("[]") @map("reveal_order")
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  dailySet        DailySet          @relation(fields: [dailySetId], references: [id], onDelete: Restrict)
+  asset           MediaAsset        @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  tiles           DailyPuzzleTile[]
 
   @@map("daily_puzzles")
 }
 
 model DailyPlayerState {
-  userId        String    @map("user_id") @db.Uuid
-  dailySetId    String    @map("daily_set_id") @db.Uuid
-  jokerPosition Int?      @map("joker_position")
-  jokerUsedAt   DateTime? @map("joker_used_at") @db.Timestamptz
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz
-  user          User      @relation(fields: [userId], references: [id], onDelete: Restrict)
-  dailySet      DailySet  @relation(fields: [dailySetId], references: [id], onDelete: Restrict)
+  userId          String    @map("user_id") @db.Uuid
+  dailySetId      String    @map("daily_set_id") @db.Uuid
+  jokerPosition   Int?      @map("joker_position")
+  jokerUsedAt     DateTime? @map("joker_used_at") @db.Timestamptz
+  completedCount  Int       @default(0) @map("completed_count")
+  baseEarned      Int       @default(0) @map("base_earned")
+  jokerUsedCount  Int       @default(0) @map("joker_used_count")
+  mysterySolvedAt DateTime? @map("mystery_solved_at") @db.Timestamptz
+  mysteryBonus    Int       @default(0) @map("mystery_bonus")
+  revision        Int       @default(0)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  user            User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  dailySet        DailySet  @relation(fields: [dailySetId], references: [id], onDelete: Restrict)
 
   @@id([userId, dailySetId])
   @@map("daily_player_states")
 }
 
 model DailyPuzzleGuess {
-  id            String    @id @default(uuid()) @db.Uuid
-  userId        String    @map("user_id") @db.Uuid
-  dailySetId    String    @map("daily_set_id") @db.Uuid
-  seasonId      String    @map("season_id") @db.Uuid
-  guessText     String    @map("guess_text")
-  isCorrect     Boolean   @map("is_correct")
-  revealedCount Int       @map("revealed_count")
-  reward        Int       @default(0)
-  attemptedAt   DateTime  @default(now()) @map("attempted_at") @db.Timestamptz
-  user          User      @relation(fields: [userId], references: [id], onDelete: Restrict)
-  dailySet      DailySet  @relation(fields: [dailySetId, seasonId], references: [id, seasonId], onDelete: Restrict)
-  season        Season    @relation(fields: [seasonId], references: [id], onDelete: Restrict)
-  banknote      Banknote?
+  id                     String    @id @default(uuid()) @db.Uuid
+  userId                 String    @map("user_id") @db.Uuid
+  dailySetId             String    @map("daily_set_id") @db.Uuid
+  seasonId               String    @map("season_id") @db.Uuid
+  guessText              String    @map("guess_text")
+  isCorrect              Boolean   @map("is_correct")
+  revealedCount          Int       @map("revealed_count")
+  reward                 Int       @default(0)
+  attemptedAt            DateTime  @default(now()) @map("attempted_at") @db.Timestamptz
+  normalizedGuess        String?   @map("normalized_guess")
+  requestId              String?   @map("request_id") @db.Uuid
+  completedCountSnapshot Int?      @map("completed_count_snapshot")
+  bonusAward             Int       @default(0) @map("bonus_award")
+  user                   User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  dailySet               DailySet  @relation(fields: [dailySetId, seasonId], references: [id, seasonId], onDelete: Restrict)
+  season                 Season    @relation(fields: [seasonId], references: [id], onDelete: Restrict)
+  banknote               Banknote?
 
-  @@unique([userId, dailySetId])
+  @@unique([userId, dailySetId, requestId])
   @@unique([id, userId, seasonId])
   @@index([seasonId])
   @@map("daily_puzzle_guesses")
+}
+
+model MapVersion {
+  id             String           @id @default(uuid()) @db.Uuid
+  name           String
+  version        Int
+  outlineGeoJson Json             @map("outline_geojson")
+  source         String
+  license        String
+  attribution    String
+  status         MapVersionStatus @default(DRAFT)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  territories    MapTerritory[]
+  dailySets      DailySet[]
+
+  @@unique([name, version])
+  @@map("map_versions")
+}
+
+model MapTerritory {
+  id           String                    @id @default(uuid()) @db.Uuid
+  mapVersionId String                    @map("map_version_id") @db.Uuid
+  cityName     String                    @map("city_name")
+  areaLabel    String                    @map("area_label")
+  latitude     Decimal                   @db.Decimal(9, 6)
+  longitude    Decimal                   @db.Decimal(9, 6)
+  geometry     Json
+  displayOrder Int                       @map("display_order")
+  mapVersion   MapVersion                @relation(fields: [mapVersionId], references: [id], onDelete: Restrict)
+  assignments  DailyTerritoryChallenge[]
+
+  @@unique([mapVersionId, cityName])
+  @@unique([id, mapVersionId])
+  @@map("map_territories")
+}
+
+model DailyTerritoryChallenge {
+  id          String       @id @default(uuid()) @db.Uuid
+  dailySetId  String       @map("daily_set_id") @db.Uuid
+  territoryId String       @map("territory_id") @db.Uuid
+  challengeId String       @unique @map("challenge_id") @db.Uuid
+  dailySet    DailySet     @relation(fields: [dailySetId], references: [id], onDelete: Restrict)
+  territory   MapTerritory @relation(fields: [territoryId], references: [id], onDelete: Restrict)
+  challenge   Challenge    @relation(fields: [challengeId], references: [id], onDelete: Restrict)
+
+  @@unique([dailySetId, territoryId])
+  @@unique([dailySetId, challengeId])
+  @@map("daily_territory_challenges")
+}
+
+model DailyPuzzleTile {
+  id        String      @id @default(uuid()) @db.Uuid
+  puzzleId  String      @map("puzzle_id") @db.Uuid
+  tileIndex Int         @map("tile_index")
+  mimeType  String      @map("mime_type")
+  bytes     Bytes
+  sha256    String
+  puzzle    DailyPuzzle @relation(fields: [puzzleId], references: [id], onDelete: Restrict)
+
+  @@unique([puzzleId, tileIndex])
+  @@unique([id, puzzleId])
+  @@map("daily_puzzle_tiles")
+}
+
+model AwardEvent {
+  id          String          @id @default(uuid()) @db.Uuid
+  userId      String          @map("user_id") @db.Uuid
+  seasonId    String          @map("season_id") @db.Uuid
+  dailySetId  String          @map("daily_set_id") @db.Uuid
+  sourceType  AwardSourceType @map("source_type")
+  sourceId    String          @map("source_id") @db.Uuid
+  baseAmount  Int             @map("base_amount")
+  totalAmount Int             @map("total_amount")
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  user        User            @relation(fields: [userId], references: [id], onDelete: Restrict)
+  season      Season          @relation(fields: [seasonId], references: [id], onDelete: Restrict)
+  dailySet    DailySet        @relation(fields: [dailySetId], references: [id], onDelete: Restrict)
+  banknotes   Banknote[]
+
+  @@unique([sourceType, sourceId])
+  @@index([userId, seasonId])
+  @@map("award_events")
 }
 
 model SeasonTotal {

@@ -13,7 +13,9 @@ type QuestionDraft = {
 };
 type QuizSet = {
   id: string; playDate: string; status: string; editableAfterToday: boolean;
-  puzzle: { assetId: string; answer: string; acceptedAnswers: unknown } | null;
+  mapVersionId?: string|null; rulesSnapshot?: unknown;
+  territoryChallenges?: { id:string }[];
+  puzzle: { assetId: string; answer: string; explanation?:string; acceptedAnswers: unknown; tileRows?:number; tileColumns?:number; _count?:{tiles:number} } | null;
   challenges: any[];
 };
 
@@ -68,7 +70,14 @@ export default function DayPackageEditor({ initialSetId }: { initialSetId?: stri
   const [questions, setQuestions] = useState<QuestionDraft[]>(Array.from({ length: 8 }, (_, index) => freshQuestion(index + 1)));
   const [selectedDate, setSelectedDate] = useState('');
   const [puzzleAnswer, setPuzzleAnswer] = useState('');
+  const [puzzleExplanation, setPuzzleExplanation] = useState('');
   const [acceptedAnswers, setAcceptedAnswers] = useState('');
+  const [puzzleTileRows, setPuzzleTileRows] = useState(8);
+  const [puzzleTileColumns, setPuzzleTileColumns] = useState(10);
+  const [previewPercent, setPreviewPercent] = useState(50);
+  const [uploadedImagePreview, setUploadedImagePreview] = useState('');
+  const [hasMapSetup, setHasMapSetup] = useState(false);
+  const [hasPuzzleTiles, setHasPuzzleTiles] = useState(false);
   const [assetId, setAssetId] = useState('');
   const [minimumDate, setMinimumDate] = useState('');
   const [message, setMessage] = useState('');
@@ -89,6 +98,10 @@ export default function DayPackageEditor({ initialSetId }: { initialSetId?: stri
       setSetId(set.id); setSelectedDate(set.playDate.slice(0, 10)); setStatus(set.status); setEditable(set.status === 'DRAFT' && set.editableAfterToday);
       setSavedQuestionCount(set.challenges.length);
       setAssetId(set.puzzle?.assetId ?? ''); setPuzzleAnswer(set.puzzle?.answer ?? '');
+      setPuzzleExplanation(set.puzzle?.explanation ?? '');
+      setPuzzleTileRows(set.puzzle?.tileRows ?? 8); setPuzzleTileColumns(set.puzzle?.tileColumns ?? 10);
+      setHasMapSetup(Boolean(set.mapVersionId && set.rulesSnapshot && set.territoryChallenges?.length === 8));
+      setHasPuzzleTiles(Boolean(set.puzzle && set.puzzle._count?.tiles === (set.puzzle.tileRows ?? 8) * (set.puzzle.tileColumns ?? 10)));
       setAcceptedAnswers(Array.isArray(set.puzzle?.acceptedAnswers) ? set.puzzle.acceptedAnswers.join(', ') : '');
       const filled = Array.from({ length: 8 }, (_, index) => freshQuestion(index + 1));
       for (const challenge of set.challenges ?? []) {
@@ -109,6 +122,8 @@ export default function DayPackageEditor({ initialSetId }: { initialSetId?: stri
           if (Array.isArray(draft.questions) && draft.questions.length === 8) filled.splice(0, 8, ...draft.questions);
           setPuzzleAnswer(draft.puzzleAnswer ?? set.puzzle?.answer ?? '');
           setAcceptedAnswers(draft.acceptedAnswers ?? '');
+          setPuzzleExplanation(draft.puzzleExplanation ?? set.puzzle?.explanation ?? '');
+          setPuzzleTileRows(draft.puzzleTileRows ?? set.puzzle?.tileRows ?? 8); setPuzzleTileColumns(draft.puzzleTileColumns ?? set.puzzle?.tileColumns ?? 10);
         }
       } catch { /* Ignore an invalid browser-side draft and use saved quiz data. */ }
       setQuestions(filled);
@@ -116,10 +131,14 @@ export default function DayPackageEditor({ initialSetId }: { initialSetId?: stri
     }).catch(() => setMessage('Kviz nije mogao da se učita.')).finally(() => setLoading(false));
   }, [initialSetId]);
 
+  useEffect(() => () => {
+    if (uploadedImagePreview.startsWith('blob:')) URL.revokeObjectURL(uploadedImagePreview);
+  }, [uploadedImagePreview]);
+
   useEffect(() => {
     if (!setId || loading || !editable) return;
-    localStorage.setItem(`apoen:admin-quiz-draft:${setId}`, JSON.stringify({ questions, puzzleAnswer, acceptedAnswers }));
-  }, [setId, loading, editable, questions, puzzleAnswer, acceptedAnswers]);
+    localStorage.setItem(`apoen:admin-quiz-draft:${setId}`, JSON.stringify({ questions, puzzleAnswer, puzzleExplanation, acceptedAnswers, puzzleTileRows, puzzleTileColumns }));
+  }, [setId, loading, editable, questions, puzzleAnswer, puzzleExplanation, acceptedAnswers, puzzleTileRows, puzzleTileColumns]);
 
   function update(index: number, key: keyof QuestionDraft, value: string | number) {
     setDirty(true);
@@ -149,6 +168,9 @@ export default function DayPackageEditor({ initialSetId }: { initialSetId?: stri
       }
       const payload = { ...(setId ? { setId } : {}), playDate: selectedDate,
         puzzleAnswer: (hasImage || assetId) ? puzzleAnswer : undefined,
+        puzzleExplanation,
+        puzzleTileRows,
+        puzzleTileColumns,
         acceptedAnswers: acceptedAnswers.split(',').map((answer) => answer.trim()).filter(Boolean), questions: packageQuestions };
       const body = new FormData();
       if (hasImage && image instanceof File) body.set('image', image);
@@ -157,11 +179,13 @@ export default function DayPackageEditor({ initialSetId }: { initialSetId?: stri
       const result = await response.json();
       if (!response.ok) throw new Error(result.details ? `${result.error}: ${Array.isArray(result.details) ? result.details.join(' ') : JSON.stringify(result.details)}` : result.error || 'Nacrt nije sačuvan.');
       if (!setId) {
-        localStorage.setItem(`apoen:admin-quiz-draft:${result.id}`, JSON.stringify({ questions, puzzleAnswer, acceptedAnswers }));
+        localStorage.setItem(`apoen:admin-quiz-draft:${result.id}`, JSON.stringify({ questions, puzzleAnswer, puzzleExplanation, acceptedAnswers, puzzleTileRows, puzzleTileColumns }));
         setSetId(result.id); router.replace(`/admin/sets/${result.id}`);
       }
       setAssetId(result.assetId ?? assetId);
       setSavedQuestionCount(result.savedQuestionCount ?? packageQuestions.length);
+      if (packageQuestions.length) setHasMapSetup(false);
+      if (hasImage || assetId) setHasPuzzleTiles(Boolean(result.tileCount === puzzleTileRows * puzzleTileColumns));
       setDirty(false);
       const notes = [skipped.length ? `Nedovršena pitanja ${skipped.join(', ')} ostala su zapamćena u ovom pregledaču.` : '', skippedPuzzleAnswer ? 'Odgovor za sliku čeka da dodaš sliku.' : ''].filter(Boolean);
       setMessage(notes.length ? `Nacrt je sačuvan. ${notes.join(' ')}` : 'Nacrt je sačuvan. Možeš ga dopuniti kasnije.');
@@ -180,7 +204,11 @@ export default function DayPackageEditor({ initialSetId }: { initialSetId?: stri
     router.push('/admin/sets');
   }
 
-  const isComplete = Boolean(assetId && puzzleAnswer.trim() && savedQuestionCount === 8 && !dirty);
+  const isComplete = Boolean(assetId && puzzleAnswer.trim() && savedQuestionCount === 8 && hasMapSetup && hasPuzzleTiles && !dirty);
+  const imagePreview = uploadedImagePreview || (assetId ? `/api/admin/assets/${assetId}` : '');
+  const previewTileCount = Math.max(1, puzzleTileRows * puzzleTileColumns);
+  const previewOrder = Array.from({ length: previewTileCount }, (_, index) => index).sort((a, b) => (((a + 1) * 2_654_435_761) >>> 0) - (((b + 1) * 2_654_435_761) >>> 0));
+  const previewVisible = new Set(previewOrder.slice(0, Math.floor(previewTileCount * previewPercent / 100)));
 
   return <main className="admin-content">
     <p className="eyebrow">ADMINISTRACIJA · DNEVNI KVIZOVI</p>
@@ -188,10 +216,13 @@ export default function DayPackageEditor({ initialSetId }: { initialSetId?: stri
     {loading ? <section className="panel"><p>Učitavam kviz…</p></section> : <form className="panel day-package-form" onSubmit={(event) => void submit(event)}>
     <div className="package-top-fields">
         <label>Datum kviza<input name="playDate" type="date" min={minimumDate || undefined} value={selectedDate} onChange={(event) => { setSelectedDate(event.target.value); setDirty(true); }} required disabled={!editable || Boolean(setId)} /></label>
-        <label>Slika dnevne zagonetke<input name="image" type="file" accept="image/png,image/jpeg,image/webp" onChange={() => setDirty(true)} disabled={!editable} /><small>{assetId ? 'Ostavi prazno da zadržiš postojeću sliku.' : 'Slika može da se doda kasnije.'} PNG, JPG ili WebP do 5 MB.</small></label>
-        {assetId && <div className="editor-current-image"><Image src={`/api/admin/assets/${assetId}`} alt="Trenutna slika dnevne zagonetke" width={160} height={110} unoptimized /></div>}
+        <label>Slika dnevne zagonetke<input name="image" type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => { setDirty(true); const file = event.currentTarget.files?.[0]; if (file) setUploadedImagePreview(URL.createObjectURL(file)); }} disabled={!editable} /><small>{assetId ? 'Ostavi prazno da zadržiš postojeću sliku.' : 'Slika može da se doda kasnije.'} PNG, JPG ili WebP do 5 MB.</small></label>
+        {imagePreview && <section className="daily-puzzle-preview" aria-label="Pregled otkrivanja slike"><div className="daily-puzzle-preview-heading"><div><strong>Pregled otkrivanja</strong><small>Približan prikaz pločica pri različitom napretku.</small></div><span>{previewPercent}%</span></div><div className="daily-puzzle-preview-image" style={{aspectRatio:`${puzzleTileColumns}/${puzzleTileRows}`,gridTemplateColumns:`repeat(${puzzleTileColumns}, minmax(0,1fr))`,gridTemplateRows:`repeat(${puzzleTileRows}, minmax(0,1fr))`}}><Image src={imagePreview} alt="" fill sizes="(max-width: 700px) 100vw, 320px" unoptimized />{Array.from({length:previewTileCount},(_,index)=><span key={index} className={previewVisible.has(index)?'revealed':''} aria-hidden="true" />)}</div><div className="daily-puzzle-preview-controls" aria-label="Procenat otkrivene slike">{[0,25,50,75,100].map((percent)=><button type="button" className={previewPercent===percent?'selected':''} aria-pressed={previewPercent===percent} key={percent} onClick={()=>setPreviewPercent(percent)}>{percent}%</button>)}</div></section>}
         <label>Odgovor za sliku<input name="puzzleAnswer" value={puzzleAnswer} onChange={(event) => { setPuzzleAnswer(event.target.value); setDirty(true); }} placeholder="Na primer: planeta Saturn" maxLength={80} disabled={!editable} /></label>
-        <label>Prihvaćene varijante<input name="acceptedAnswers" value={acceptedAnswers} onChange={(event) => { setAcceptedAnswers(event.target.value); setDirty(true); }} placeholder="Odvojene zarezom (opciono)" disabled={!editable} /></label>
+        <label>Objašnjenje posle pogotka<textarea value={puzzleExplanation} onChange={(event) => { setPuzzleExplanation(event.target.value); setDirty(true); }} maxLength={500} placeholder="Opciono objašnjenje koje se vidi tek kad igrač pogodi." disabled={!editable} /></label>
+        <label>Prihvaćene varijante<input name="acceptedAnswers" value={acceptedAnswers} onChange={(event) => { setAcceptedAnswers(event.target.value); setDirty(true); }} placeholder="Odvojene zarezom (opciono)" disabled={!editable} /><small>Unos do 160 znakova po varijanti. Alias-i nisu javni.</small></label>
+        <label>Redovi pločica<input type="number" min="1" max="20" value={puzzleTileRows} onChange={(event) => { setPuzzleTileRows(Number(event.target.value)); setDirty(true); }} disabled={!editable} /></label>
+        <label>Kolone pločica<input type="number" min="1" max="20" value={puzzleTileColumns} onChange={(event) => { setPuzzleTileColumns(Number(event.target.value)); setDirty(true); }} disabled={!editable} /></label>
       </div>
       <div className="package-heading question-list-heading"><span>8</span><div><h2>Pitanja <small>{savedQuestionCount}/8 sačuvano</small></h2><p>Možeš da popuniš samo neka pitanja, sačuvaš nacrt i nastaviš kasnije. Nedovršena polja čuvaju se u ovom pregledaču.</p></div></div>
       <div className="package-question-list">

@@ -14,8 +14,9 @@ export async function POST(request: Request) {
   if (!body.success) return NextResponse.json({ error: 'INVALID_INPUT' }, { status: 400 });
   try {
     const day = belgradeDate();
-    const set = await db.dailySet.findFirst({ where: { playDate: new Date(`${day}T00:00:00Z`), status: 'PUBLISHED', season: { status: 'PUBLISHED' } }, select: { id: true } });
+    const set = await db.dailySet.findFirst({ where: { playDate: new Date(`${day}T00:00:00Z`), status: 'PUBLISHED', season: { status: 'PUBLISHED' } }, select: { id: true, mapVersionId: true } });
     if (!set) return NextResponse.json({ error: 'NOT_AVAILABLE' }, { status: 404 });
+    if (set.mapVersionId) return NextResponse.json({ error: 'JOKER_SELECTED_AT_START' }, { status: 410 });
     const result = await db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM daily_sets WHERE id=${set.id}::uuid FOR UPDATE`;
       const active = await tx.attempt.count({ where: { userId: identity.userId, status: 'ACTIVE', challenge: { dailySetId: set.id } } });
