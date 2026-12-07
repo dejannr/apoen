@@ -33,3 +33,42 @@
 .admin-map-editor{max-width:none;padding:24px;margin:28px 0}.admin-map-editor>header{display:flex;align-items:center;justify-content:space-between;gap:16px}.admin-map-editor>header h2{margin:0;font-size:1.65rem}.admin-map-editor>header .eyebrow{margin:0 0 5px}.admin-map-status{padding:6px 10px;border:1px solid var(--border-strong);border-radius:20px;color:var(--text-secondary);font-size:.72rem;font-weight:800;letter-spacing:.08em}.admin-map-status.draft{border-color:var(--accent-border);color:var(--accent-text)}.admin-map-editor>p{font-size:.94rem}.admin-map-import,.admin-map-settings,.admin-map-rules,.admin-map-puzzle-status{margin-top:20px;padding:18px;border:1px solid var(--border);border-radius:14px;background:var(--surface-raised)}.admin-map-editor h3{margin:0 0 9px;font-size:1.1rem}.admin-map-import p,.admin-map-puzzle-status p{margin:4px 0 14px;font-size:.86rem}.admin-map-form-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.admin-map-form-row label,.admin-map-settings>label{display:grid;gap:6px;color:var(--text-secondary);font-size:.82rem;font-weight:650}.admin-map-form-row input,.admin-map-settings select,.admin-map-assignment-list select,.admin-map-band-list input{min-width:0;min-height:42px;padding:8px 10px;border:1px solid var(--border-strong);border-radius:9px;background:var(--surface-inset);color:var(--text);font:inherit}.admin-map-file input{padding:5px;font-size:.75rem}.admin-map-settings>label{max-width:480px;margin-bottom:16px}.admin-map-assignment-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.admin-map-assignment-list>label{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,.65fr);align-items:center;gap:10px;padding:9px 10px;border:1px solid var(--border);border-radius:10px}.admin-map-assignment-list>label>span{display:flex;align-items:center;gap:9px;min-width:0}.admin-map-assignment-list b{color:var(--accent-text);font-variant-numeric:tabular-nums}.admin-map-assignment-list label>span>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.86rem;font-weight:700}.admin-map-assignment-list small{display:block;color:var(--text-muted);font-size:.7rem;font-weight:450}.admin-map-settings>.button{margin-top:14px}.admin-map-preview{height:380px;margin-top:16px;overflow:hidden;border:1px solid var(--border);border-radius:12px}.admin-map-preview .daily-map-canvas{height:340px;min-height:0;border:0;border-radius:0}.admin-map-preview>p{margin:0;padding:6px 10px;font-size:.65rem;line-height:1.25}.admin-map-rules .admin-map-form-row{grid-template-columns:repeat(4,minmax(0,1fr));margin:14px 0}.admin-map-band-list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0}.admin-map-band-list>div{display:grid;grid-template-columns:auto minmax(65px,.5fr) minmax(0,1fr);align-items:center;gap:6px}.admin-map-band-list>div>span{font-size:.72rem;color:var(--text-muted);white-space:nowrap}.admin-map-band-list input{min-height:38px;padding:6px;font-size:.78rem}.admin-map-puzzle-status{background:var(--surface)}
 @media(max-width:800px){.admin-map-form-row,.admin-map-rules .admin-map-form-row{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-map-assignment-list{grid-template-columns:1fr}.admin-map-band-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:500px){.admin-map-editor{padding:15px}.admin-map-editor>header{align-items:flex-start;flex-direction:column}.admin-map-form-row,.admin-map-rules .admin-map-form-row{grid-template-columns:1fr}.admin-map-band-list{grid-template-columns:1fr}.admin-map-preview{height:320px}.admin-map-preview .daily-map-canvas{height:280px}}
+
+/* The daily game is a map-first workspace. */
+.daily-map-page:not(.daily-map-history-page){max-width:none;width:100%;padding:16px 24px 32px}
+.daily-map-page .daily-map-topbar{margin-bottom:12px;align-items:center}
+.daily-map-page .daily-map-topbar h1{font-size:clamp(1.5rem,3vw,2.2rem);margin:2px 0 0}
+.daily-map-page .daily-map-layout{display:block;position:relative}
+.daily-map-page .daily-map-main{display:block}
+.daily-map-stage{position:relative}
+.daily-map-page .daily-map-canvas{height:calc(100dvh - 180px);min-height:550px;max-height:none}
+.daily-map-page .daily-map-side{display:block}
+.daily-map-page .daily-city-panel,.daily-map-page .daily-mystery-panel{position:absolute;z-index:700;width:min(360px,calc(100% - 32px));background:var(--surface);border:1px solid var(--border-strong);border-radius:16px}
+.daily-map-page .daily-city-panel{top:16px;right:16px;max-height:calc(100% - 32px);overflow:auto;padding:24px}
+.daily-panel-close{position:absolute;top:12px;right:14px;border:0;background:transparent;color:var(--text);font-size:1.7rem;cursor:pointer}
+.daily-city-status{color:var(--text-muted);font-size:.8rem;margin:0 0 12px}
+.daily-map-page .daily-mystery-panel{top:auto;bottom:16px;left:16px;padding:0;overflow:hidden}
+.daily-mystery-toggle{width:100%;border:0;background:transparent;color:var(--text);padding:16px;text-align:left;display:flex;justify-content:space-between;align-items:center;font-weight:750;cursor:pointer}
+.daily-mystery-content{display:none;padding:0 16px 16px;max-height:min(65vh,600px);overflow:auto}
+.daily-mystery-panel.is-open .daily-mystery-content{display:block}
+.daily-map-page .daily-block-progress{display:none}
+.daily-map-page .daily-map-attribution,.daily-map-page .daily-map-disclaimer{font-size:.72rem;margin:8px 0;color:var(--text-muted)}
+.daily-map-page .daily-city-list{margin-top:12px}
+.daily-panel-close:focus-visible,.daily-mystery-toggle:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
+@media(max-width:760px){
+ .daily-map-page:not(.daily-map-history-page){padding:10px 12px 24px}
+ .daily-map-page .daily-map-canvas{height:calc(100dvh - 170px);min-height:400px}
+ .daily-map-page .daily-city-panel{position:fixed;top:auto;bottom:0;right:0;left:0;width:100%;max-height:75dvh;border-radius:20px 20px 0 0;z-index:1100}
+ .daily-map-page .daily-mystery-panel{top:auto;left:10px;bottom:10px;width:min(280px,calc(100% - 20px))}
+ .daily-map-page .daily-mystery-content{max-height:45dvh}
+}
+.daily-map-page .daily-map-main{max-width:none;padding:0}
+.daily-map-page .daily-map-score a,.daily-map-page .daily-map-score a:visited{color:var(--text-secondary);text-decoration:none}
+.daily-map-page .daily-map-score a:hover{text-decoration:underline}
+@media(max-width:760px){
+ .daily-map-page .daily-map-topbar{flex-direction:row;align-items:center;gap:12px}
+ .daily-map-page .daily-map-topbar .eyebrow{font-size:.62rem;letter-spacing:.12em;margin:0}
+ .daily-map-page .daily-map-score{text-align:right;font-size:.78rem}
+ .daily-map-page .daily-map-score>strong{font-size:1.05rem}
+ .daily-map-page .daily-map-canvas{height:calc(100dvh - 205px);min-height:360px}
+}

@@ -22,6 +22,12 @@ test('daily map is usable on mobile and starts a city challenge with private puz
   expect(JSON.stringify(map)).not.toMatch(/acceptedAnswers|originalAsset|sourceFile/i);
 
   await page.getByRole('button', { name: /Subotica/ }).click();
+  const cityDialog = page.getByRole('dialog', { name: 'Grad Subotica' });
+  await expect(cityDialog).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Zatvori prikaz grada' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(cityDialog).not.toBeVisible();
+  await page.getByRole('button', { name: /Subotica/ }).click();
   await expect(page.getByRole('heading', { name: 'Na ivici' })).toBeVisible();
   await expect(page.getByLabel(/Iskoristi dnevni džoker/)).toBeVisible();
   await page.getByLabel(/Iskoristi dnevni džoker/).check();
@@ -36,7 +42,11 @@ test('daily map is usable on mobile and starts a city challenge with private puz
   await expect(page.getByRole('status')).toContainText('Osvojeno: 15.000 RSD');
   await page.getByRole('link', { name: 'Nazad na mapu' }).click();
   await expect(page.getByRole('heading', { name: 'Izaberi grad' })).toBeVisible();
+  await page.getByRole('button', { name: /Slika dana/ }).click();
   await expect(page.locator('.daily-mystery-grid img')).toHaveCount(10);
+  await page.getByLabel('Tvoj odgovor').fill('pogrešan odgovor');
+  await page.getByRole('button', { name: 'Pogodi', exact: true }).click();
+  await expect(page.getByText(/Odgovor nije tačan/).first()).toBeVisible();
 });
 
 test('daily map layout has no horizontal overflow from 320px through desktop', async ({ page }) => {
@@ -47,4 +57,21 @@ test('daily map layout has no horizontal overflow from 320px through desktop', a
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), `horizontal overflow at ${width}px`).toBe(false);
   }
+});
+
+test('desktop map opens territory details and the mystery panel', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/kviz');
+  await expect(page.getByRole('heading', { name: 'Izaberi grad' })).toBeVisible();
+  await page.locator('.leaflet-interactive').first().click({ force: true });
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText('Format', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toBeVisible();
+  const toggle = page.getByRole('button', { name: /Slika dana/ });
+  await toggle.click();
+  await expect(page.getByRole('button', { name: 'Zatvori sliku' })).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('heading', { name: 'Pogodi sliku dana' })).toBeVisible();
 });
