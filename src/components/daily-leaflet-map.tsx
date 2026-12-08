@@ -46,24 +46,33 @@ export default function DailyLeafletMap({ outline, territories, selectedId, onSe
     type: 'FeatureCollection',
     features: territories.map((territory) => ({ type: 'Feature', properties: { territoryId: territory.id, color: territory.color, status: territory.status, cityName: territory.cityName, label: territory.label }, geometry: territory.geometry } as Feature)),
   }), [territories]);
+  const countryOutline = useMemo<FeatureCollection>(() => ({
+    type: 'FeatureCollection',
+    features: outline.features.map((feature) => {
+      const geometry = feature.geometry;
+      if (geometry.type === 'Polygon') return { ...feature, geometry: { ...geometry, coordinates: [geometry.coordinates[0]] } };
+      if (geometry.type === 'MultiPolygon') return { ...feature, geometry: { ...geometry, coordinates: geometry.coordinates.map((polygon) => [polygon[0]]) } };
+      return feature;
+    }),
+  }), [outline]);
   const byId = useMemo(() => new Map(territories.map((territory) => [territory.id, territory])), [territories]);
 
   return <div className="daily-map-canvas" aria-label="Interaktivna mapa dnevnih teritorija">
     <MapContainer center={[44.4, 20.4]} zoom={7} minZoom={6} maxZoom={11} scrollWheelZoom zoomControl={false} attributionControl={false} maxBoundsViscosity={0.7}>
       <FitOutline outline={outline} />
       <TileLayer url={tileUrl} maxZoom={Number.isInteger(tileMaxZoom) ? tileMaxZoom : 19} eventHandlers={{ tileerror: () => setTileFailed(true), tileload: () => setTileFailed(false) }} />
-      <GeoJSON data={outline} style={{ color: 'var(--text-secondary)', weight: 1.5, fillOpacity: 0 }} interactive={false} />
       <GeoJSON key={features.features.map((feature) => `${feature.properties?.territoryId}-${feature.properties?.status}-${feature.properties?.color}`).join('|')} data={features} style={(feature) => {
         const territory = byId.get(String(feature?.properties?.territoryId));
         const unplayed = territory?.status === 'UNPLAYED';
         const active = territory?.status === 'ACTIVE';
-        return { color: active ? '#f0cf86' : unplayed ? '#aeb8c6' : territory?.color ?? '#737985', weight: active ? 4 : selectedId === territory?.id ? 3 : 1.5, dashArray: unplayed ? '7 6' : undefined, fillColor: unplayed ? '#c5ccd7' : active ? '#C5A059' : territory?.color ?? '#737985', fillOpacity: unplayed ? 0.38 : active ? 0.36 : 0.52 };
+        return { color: '#f4f4f4', opacity: 0.94, weight: active ? 3 : selectedId === territory?.id ? 2.75 : 2, dashArray: '7 5', lineCap: 'butt', fillColor: unplayed ? '#c5ccd7' : active ? '#C5A059' : territory?.color ?? '#737985', fillOpacity: unplayed ? 0.38 : active ? 0.36 : 0.52 };
       }} onEachFeature={(feature, layer) => {
         const id = String(feature.properties?.territoryId ?? '');
         const status = feature.properties?.status;
         const hoverOpacity = status === 'UNPLAYED' ? 0.45 : status === 'ACTIVE' ? 0.42 : 0.58;
-        layer.on({ click: () => id && onSelect(id), mouseover: (event) => event.target.setStyle({ weight: status === 'ACTIVE' ? 4 : selectedId === id ? 3 : 2.5, fillOpacity: hoverOpacity }), mouseout: (event) => event.target.setStyle({ weight: status === 'ACTIVE' ? 4 : selectedId === id ? 3 : 1.5, fillOpacity: status === 'UNPLAYED' ? 0.38 : status === 'ACTIVE' ? 0.36 : 0.52 }) });
+        layer.on({ click: () => id && onSelect(id), mouseover: (event) => event.target.setStyle({ weight: status === 'ACTIVE' ? 3.5 : selectedId === id ? 3 : 2.5, fillOpacity: hoverOpacity }), mouseout: (event) => event.target.setStyle({ weight: status === 'ACTIVE' ? 3 : selectedId === id ? 2.75 : 2, fillOpacity: status === 'UNPLAYED' ? 0.38 : status === 'ACTIVE' ? 0.36 : 0.52 }) });
       }} />
+      <GeoJSON data={countryOutline} style={{ color: '#f4f4f4', opacity: 0.94, weight: 2.5, fillOpacity: 0 }} interactive={false} />
       {territories.map((territory) => <Marker key={territory.id} position={[territory.latitude, territory.longitude]} icon={markerIcon(territory, selectedId === territory.id)} title={`Grad ${territory.cityName}`} alt={`Otvori grad ${territory.cityName}`} keyboard eventHandlers={{ click: () => onSelect(territory.id) }}>
         <Tooltip direction="top" offset={[0, -8]}>{territory.cityName} · {territory.label}{territory.basisPoints === 10000 ? ' · ★' : ''}</Tooltip>
       </Marker>)}

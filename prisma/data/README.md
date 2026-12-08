@@ -59,3 +59,23 @@ do not make claims about ownership. To regenerate `map-v2.json`, install
 `shapely` and `pyproj`, then run `python3 scripts/generate-map-territories-v2.py`.
 Seed the immutable map version in a local database with `npm run db:seed:map`
 after `npm run db:deploy`.
+
+## Dnevna mapa v3
+
+`map-v3.json` keeps the same eight district-based game regions as v2 and fills
+interior holes in the source polygons. Those holes appeared as empty cuts inside
+the Beograd territory. The territory outlines remain connected and preserve the
+district-based exterior and shared borders. The generator verifies zero holes,
+complete coverage, and no overlap. Regenerate with
+`python3 scripts/generate-map-territories-v3.py`; seed the immutable version with
+`npm run db:seed:map`.
+
+## Dnevna mapa v4
+
+`map-v4.json` keeps the v3 geometry cleanup and assigns the South Banat District
+to Novi Sad's game territory. This puts the main Danube boundary between the
+Vojvodina and Belgrade game areas instead of showing the river as a dark seam
+inside Belgrade's territory. All city pins, district-based boundaries, and the
+eight challenge positions remain unchanged. Regenerate with
+`python3 scripts/generate-map-territories-v4.py` and seed with
+`npm run db:seed:map`.

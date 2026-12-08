@@ -16,7 +16,7 @@ type MapPackage = {
 };
 
 export async function ensureSeedMap(db: PrismaClient) {
-  const data = JSON.parse(await readFile(new URL('../../prisma/data/map-v2.json', import.meta.url), 'utf8')) as MapPackage;
+  const data = JSON.parse(await readFile(new URL('../../prisma/data/map-v4.json', import.meta.url), 'utf8')) as MapPackage;
   const existing = await db.mapVersion.findUnique({ where: { name_version: { name: data.name, version: data.version } }, include: { territories: true } });
   if (existing) {
     if (existing.territories.length !== 8) throw new Error('Seed map version is incomplete and immutable.');
