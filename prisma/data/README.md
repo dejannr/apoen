@@ -31,5 +31,31 @@ The source polygons preserve their own attribution and treatment of the Kosovo
 boundary. Game cells are fictional and do not represent administrative borders
 or ownership. To regenerate, download those two files to `/tmp/apoen-srb.geojson`
 and `/tmp/apoen-xkx.geojson`, install `shapely`, `pyproj` and `scipy` in Python,
-then run `python3 scripts/generate-map-territories.py`. Seed the immutable version
-in a local database with `npx tsx scripts/seed-map.ts` after `npm run db:deploy`.
+then run `python3 scripts/generate-map-territories.py`. This immutable version uses
+fictional Voronoi game regions and is retained for old daily quizzes.
+
+## Dnevna mapa v2
+
+`map-v2.json` replaces the straight Voronoi cuts with groups of real adjacent
+administrative districts. Its eight regions contain all 25 Serbian and 7 Kosovo
+ADM1 districts, preserve the existing city pins and order, and have complete
+coverage with no overlap. Kosovo is kept as its own game territory where the
+two source datasets disagree slightly along the boundary. The generator verifies
+each pin, region connectivity, full coverage, and overlap before writing the map.
+
+The downloaded source snapshots are stored in `sources/`:
+
+- Serbia, `SRB-ADM1-41074048`, 25 districts, OpenStreetMap / Wambacher (2017),
+  Open Data Commons Open Database License 1.0:
+  <https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/SRB/ADM1/geoBoundaries-SRB-ADM1.geojson>
+- Kosovo, `XKX-ADM1-2360587`, 7 districts, OpenStreetMap / osm-boundaries.com
+  (2021), Creative Commons Attribution-ShareAlike 2.0:
+  <https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/XKX/ADM1/geoBoundaries-XKX-ADM1.geojson>
+- geoBoundaries metadata and attribution requirements:
+  <https://www.geoboundaries.org/api>
+
+The grouped game regions are fictional play areas based on district borders; they
+do not make claims about ownership. To regenerate `map-v2.json`, install
+`shapely` and `pyproj`, then run `python3 scripts/generate-map-territories-v2.py`.
+Seed the immutable map version in a local database with `npm run db:seed:map`
+after `npm run db:deploy`.
