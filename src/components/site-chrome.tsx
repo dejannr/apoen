@@ -5,6 +5,7 @@ import { authOptions } from '@/server/auth';
 import SignOut from '@/components/sign-out';
 import ThemeToggle from '@/components/theme-toggle';
 import MobileSiteMenu from '@/components/mobile-site-menu';
+import BrandLogo from '@/components/brand-logo';
 
 export default async function SiteChrome({ children }: { children: React.ReactNode }) {
   const session = await getServerSession(authOptions);
@@ -12,8 +13,8 @@ export default async function SiteChrome({ children }: { children: React.ReactNo
 
   return <div className="site-frame">
     <header className="site-header">
-      <Link href="/" className="site-brand" aria-label="apoen · početna">
-        <span className="site-brand-mark" aria-hidden="true">a</span><span>apoen</span>
+      <Link href="/" className="site-brand" aria-label="Teritorija · početna">
+        <BrandLogo className="site-brand-logo" />
       </Link>
       <nav className="site-nav" aria-label="Glavna navigacija">
         <Link href="/" className="site-nav-link"><Home02 className="ui-icon" aria-hidden="true" />Igraj</Link>
@@ -39,13 +40,13 @@ export default async function SiteChrome({ children }: { children: React.ReactNo
 
     <footer className="site-footer">
       <div className="site-footer-main">
-        <div className="site-footer-brand-block"><Link href="/" className="site-footer-brand"><span className="site-footer-brand-mark" aria-hidden="true">a</span><span className="site-footer-brand-name">apoen</span></Link><p>Dnevni kviz. Znanje koje se isplati.</p></div>
+        <div className="site-footer-brand-block"><Link href="/" className="site-footer-brand" aria-label="Teritorija · početna"><BrandLogo className="site-footer-brand-logo" /></Link><p>Dnevni kviz. Znanje koje se isplati.</p></div>
         <nav className="site-footer-links" aria-label="Korisni linkovi">
           <Link href="/">Početna</Link><Link href="/pravila">Pravila igre</Link><Link href="/rang-lista">Rang-lista</Link>
           {user ? <><Link href="/banka">Banka</Link><Link href="/kolekcija">Kolekcija</Link><Link href="/profil">Profil</Link></> : <><Link href="/login">Prijava</Link><Link href="/register">Registracija</Link></>}
         </nav>
       </div>
-      <div className="site-footer-bottom"><span>© {new Date().getFullYear()} apoen</span><span>Igraj svaki dan</span></div>
+      <div className="site-footer-bottom"><span>© {new Date().getFullYear()} Teritorija</span><span>Igraj svaki dan</span></div>
     </footer>
   </div>;
 }

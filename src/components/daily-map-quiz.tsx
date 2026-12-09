@@ -79,7 +79,7 @@ export default function DailyMapQuiz() {
     if (!selectedId) return;
     previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const focusFrame = window.requestAnimationFrame(() => {
-      const target = document.querySelector<HTMLElement>('.daily-map-panel-layer .daily-panel-close, .daily-map-panel-layer .quiz-attempt-panel-header h2');
+      const target = document.querySelector<HTMLElement>('.daily-map-quiz-column .daily-panel-close, .daily-map-quiz-column .quiz-attempt-panel-header h2');
       target?.focus();
     });
     const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape' && !activeAttemptId) setSelectedId(null); };
@@ -160,15 +160,12 @@ export default function DailyMapQuiz() {
       {!data.historical && selected.status === 'COMPLETED' && <p className="daily-city-completed-note">Ovaj izazov je završen. Osvojeno: <strong>{money.format(selected.reward ?? 0)} RSD</strong></p>}
     </> : <div className="daily-challenge-intro"><h3>{selected.label}</h3><p>U ovom gradu trenutno nema pitanja.</p></div>}
   </section>;
+  const nextTerritory = data.map.territories.filter((territory) => territory.challenge && territory.status === 'UNPLAYED').sort((a, b) => (a.challenge?.position ?? 0) - (b.challenge?.position ?? 0))[0] ?? null;
+  const focusedId = activeAttemptId ? activeTerritory?.id ?? selectedId : selectedId;
   return <main className="daily-map-page">
-    <section className="daily-map-main" aria-label="Mapa dnevnog kviza">
-      <div className="daily-map-stage"><LeafletMap outline={data.map.outlineGeoJson} territories={data.map.territories} selectedId={selectedId} onSelect={selectTerritory} />
-        {(selected || activeAttemptId) && <div className="daily-map-panel-layer">
-          <button className="daily-map-panel-backdrop" type="button" onClick={() => { if (!activeAttemptId) setSelectedId(null); }} aria-label="Zatvori prikaz pitanja" tabIndex={activeAttemptId ? -1 : 0}/>
-          <aside className={`daily-map-floating-panel${activeAttemptId ? ' is-playing' : ''}`} role="dialog" aria-label={activeAttemptId ? 'Pitanje u toku' : `Izazov u gradu ${selected?.cityName ?? ''}`}>
-            {activeAttemptId ? <QuizAttempt key={activeAttemptId} attemptId={activeAttemptId} embedded onMapExit={returnToMap} cityName={activeTerritory?.cityName ?? selected?.cityName} /> : cityPanel}
-          </aside>
-        </div>}
+    <div className="daily-map-experience">
+      <section className="daily-map-main" aria-label="Mapa dnevnog kviza">
+      <div className="daily-map-stage"><LeafletMap outline={data.map.outlineGeoJson} territories={data.map.territories} selectedId={selectedId} focusedId={focusedId} onSelect={selectTerritory} />
         <Link href="/" className="daily-map-back"><ArrowLeft className="ui-icon" aria-hidden="true"/><span>Početna</span></Link>
         <section className="daily-map-hud" aria-label="Napredak dnevnog kviza"><div className="daily-map-hud-count"><span>IZAZOVI</span><strong>{solvedCount}<small> / 8</small></strong></div><div className="daily-map-hud-track" role="progressbar" aria-label="Završeni izazovi" aria-valuemin={0} aria-valuemax={8} aria-valuenow={solvedCount}><span style={{width:`${solvedCount/8*100}%`}}/></div><div className="daily-map-hud-reward"><span>OSVOJENO</span><strong>{money.format(data.progress.totalEarned)} <small>RSD</small></strong></div><div className="daily-map-hud-joker">Džoker <strong>{Math.max(0, data.joker.limit - data.joker.usedCount)}</strong></div></section>
         {mystery && <section className={`daily-mystery-panel${mysteryOpen ? ' is-open' : ''}`} aria-label="Slika dana"><button type="button" className="daily-mystery-toggle" aria-expanded={mysteryOpen} aria-controls="daily-mystery-content" onClick={() => setMysteryOpen(!mysteryOpen)}>{mysteryOpen ? 'Zatvori sliku' : `Slika dana · ${mystery.revealedCount}/${mystery.tileCount}`} <span aria-hidden="true">{mysteryOpen ? '×' : '↗'}</span></button><div id="daily-mystery-content" className="daily-mystery-content"><header><div><p className="eyebrow">{data.historical ? 'SLIKA IZ ARHIVE' : 'MISTERIOZNA SLIKA'}</p><h2 id="daily-mystery-title">{data.historical ? 'Rešenje slike dana' : 'Pogodi sliku dana'}</h2></div>{!data.historical && <span>{mystery.revealedCount}/{mystery.tileCount}</span>}</header>
@@ -188,6 +185,23 @@ export default function DailyMapQuiz() {
           </button>)}
         </div><p className="daily-map-disclaimer">Teritorije su izmišljene i ne predstavljaju administrativne granice.</p></div></details>
       </div>
-    </section>
+      </section>
+      <aside className="daily-map-quiz-column" aria-label={activeAttemptId ? 'Pitanje u toku' : `Izazov u gradu ${selected?.cityName ?? ''}`}>
+        {activeAttemptId
+          ? <QuizAttempt key={activeAttemptId} attemptId={activeAttemptId} embedded onMapExit={returnToMap} cityName={activeTerritory?.cityName ?? selected?.cityName} />
+          : selected
+            ? cityPanel
+            : <section className="daily-map-welcome">
+                <p className="eyebrow">DNEVNI IZAZOV · {data.historical ? 'ARHIVA' : 'SRBIJA'}</p>
+                <h1>{isComplete ? 'Današnji kviz je završen' : 'Izaberi grad. Kreni po nagradu.'}</h1>
+                <p className="daily-map-welcome-copy">Osmislili smo osam kratkih izazova širom mape. Izaberi označeni grad da vidiš pitanje, nagradu i pravila pre početka.</p>
+                <div className="daily-map-welcome-stats"><div><span>IZAZOVI</span><strong>{solvedCount}<small> / {data.progress.totalChallenges}</small></strong></div><div><span>OSVOJENO</span><strong>{money.format(data.progress.totalEarned)} <small>RSD</small></strong></div></div>
+                {nextTerritory && !data.historical && <button className="daily-map-next-stop" type="button" onClick={() => selectTerritory(nextTerritory.id)}><span className="daily-map-next-stop-number">{String(nextTerritory.challenge?.position ?? 1).padStart(2, '0')}</span><span><small>SLEDEĆA STANICA</small><strong>{nextTerritory.cityName}</strong></span><ArrowRight className="ui-icon" aria-hidden="true"/></button>}
+                {!nextTerritory && !isComplete && <p className="daily-map-welcome-hint">Izaberi grad na mapi ili otvori listu teritorija u donjem desnom uglu.</p>}
+                {isComplete && <p className="daily-map-welcome-hint">Svih {data.progress.totalChallenges} izazova je završeno. Možeš ponovo da pregledaš svaki grad na mapi.</p>}
+                <div className="daily-map-welcome-route" aria-hidden="true"><span/><span/><span/><span/><span/><span/><span/><span/></div>
+              </section>}
+      </aside>
+    </div>
   </main>;
 }

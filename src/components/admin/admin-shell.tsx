@@ -11,6 +11,7 @@ import {
   Users01,
 } from '@untitledui/icons';
 import ThemeToggle from '@/components/theme-toggle';
+import BrandLogo from '@/components/brand-logo';
 
 const navigation = [
   { href: '/admin/sets', label: 'Dnevni kvizovi', Icon: Calendar },
@@ -25,7 +26,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
 
   return <div className="admin-shell">
     <aside className="admin-sidebar">
-      <Link href="/admin" className="admin-brand"><span className="admin-brand-mark"><Coins01 className="ui-icon" aria-hidden="true" /></span><span>apoen<small>ADMINISTRACIJA</small></span></Link>
+      <Link href="/admin" className="admin-brand" aria-label="Teritorija · administracija"><BrandLogo className="admin-brand-logo" /><small>ADMINISTRACIJA</small></Link>
       <nav aria-label="Administracija">
         <p className="admin-nav-label">MENI</p>
         {navigation.map(({ href, label, Icon }) => {
@@ -35,7 +36,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           </Link>;
         })}
       </nav>
-      <Link href="/" className="admin-home-link"><Home02 className="ui-icon" aria-hidden="true" />Nazad u apoen</Link>
+      <Link href="/" className="admin-home-link"><Home02 className="ui-icon" aria-hidden="true" />Nazad u Teritoriju</Link>
     </aside>
     <div className="admin-workspace">
       <header className="admin-topbar"><span>Administracija</span><div className="admin-topbar-actions"><ThemeToggle /><Link href="/">Otvori aplikaciju <Home02 className="ui-icon" aria-hidden="true" /></Link></div></header>

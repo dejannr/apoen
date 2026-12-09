@@ -6,24 +6,56 @@ import { CircleMarker, GeoJSON, MapContainer, Marker, Pane, Polyline, TileLayer,
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
 
 export type MapTerritory = { id: string; cityName: string; areaLabel: string; latitude: number; longitude: number; geometry: Geometry; status: 'ACTIVE'|'COMPLETED'|'UNPLAYED'|'UNAVAILABLE'; color: string; label: string; basisPoints: number; baseAward: number|null; reward: number|null; maxBaseAward: number; attemptId?: string|null; challenge: null|{id:string;position:number;title:string;mode:string;category:string;timeLimitSec:number;maxBaseAward:number} };
-type Props = { outline: FeatureCollection; territories: MapTerritory[]; selectedId: string|null; onSelect: (id: string) => void };
+type Props = { outline: FeatureCollection; territories: MapTerritory[]; selectedId: string|null; focusedId?: string|null; onSelect: (id: string) => void };
 type LabelPlacement = { direction: 'left'|'right'; offset: number };
 type QuizRouteSegment = { id: string; positions: L.LatLng[]; completed: boolean };
 type QuizRouteStop = { id: string; position: L.LatLng; status: MapTerritory['status'] };
 type QuizRoute = { segments: QuizRouteSegment[]; stops: QuizRouteStop[] };
 
-function ShiftMapForPanel({ open }: { open: boolean }) {
+function FocusMapOnTerritory({ focusedId, outline, territories }: { focusedId: string|null; outline: FeatureCollection; territories: MapTerritory[] }) {
   const map = useMap();
-  const wasOpen = useRef(false);
+  const previousFocus = useRef<string|null>(focusedId);
+  const territory = territories.find(({ id }) => id === focusedId);
+  const latitude = territory?.latitude;
+  const longitude = territory?.longitude;
   useEffect(() => {
-    if (wasOpen.current === open) return;
-    const width = map.getSize().x;
-    if (width > 760) {
-      const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      map.panBy([open ? 165 : -165, 0], { animate, duration: .25 });
+    if (previousFocus.current === focusedId) return;
+    const previouslyFocused = previousFocus.current;
+    previousFocus.current = focusedId;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (focusedId && latitude !== undefined && longitude !== undefined) {
+      const targetZoom = Math.max(map.getZoom(), 8.2);
+      map.flyTo([latitude, longitude], Math.min(targetZoom, map.getMaxZoom()), {
+        animate: !reducedMotion,
+        duration: reducedMotion ? 0 : 1.15,
+        easeLinearity: 0.2,
+      });
+    } else if (!focusedId && previouslyFocused) {
+      const bounds = L.geoJSON(outline).getBounds();
+      if (bounds.isValid()) map.flyToBounds(bounds.pad(0.12), { animate: !reducedMotion, duration: reducedMotion ? 0 : 0.9, easeLinearity: 0.2 });
     }
-    wasOpen.current = open;
-  }, [map, open]);
+  }, [focusedId, latitude, longitude, map, outline]);
+  return null;
+}
+
+function ObserveMapSize() {
+  const map = useMap();
+  useEffect(() => {
+    let frame = 0;
+    const resize = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => map.invalidateSize({ pan: false, debounceMoveend: true }));
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(map.getContainer());
+    window.addEventListener('resize', resize);
+    resize();
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener('resize', resize);
+    };
+  }, [map]);
   return null;
 }
 
@@ -180,17 +212,22 @@ function TerritoryMarkers({ territories, selectedId, onSelect }: Pick<Props, 'te
   return <>{territories.map((territory) => <Marker key={territory.id} position={[territory.latitude, territory.longitude]} icon={markerIcon(territory, selectedId === territory.id, placements[territory.id] ?? { direction: territory.longitude < 20.9 ? 'left' : 'right', offset: 0 }, currentId === territory.id)} title={`Grad ${territory.cityName}`} alt={`Otvori grad ${territory.cityName}`} keyboard eventHandlers={{ click: () => onSelect(territory.id) }} />)}</>;
 }
 
-function FitOutline({ outline }: { outline: FeatureCollection }) {
+function FitOutline({ outline, focusedId, territories }: { outline: FeatureCollection; focusedId: string|null; territories: MapTerritory[] }) {
   const map = useMap();
+  const initialized = useRef(false);
+  const initialFocus = territories.find(({ id }) => id === focusedId);
   useLayoutEffect(() => {
+    if (initialized.current) return;
+    initialized.current = true;
     const bounds = L.geoJSON(outline).getBounds();
-    if (bounds.isValid()) map.fitBounds(bounds.pad(0.12), { animate: false });
+    if (initialFocus) map.setView([initialFocus.latitude, initialFocus.longitude], 8.2, { animate: false });
+    else if (bounds.isValid()) map.fitBounds(bounds.pad(0.12), { animate: false });
     map.setMaxBounds(bounds.pad(0.3));
-  }, [map, outline]);
+  }, [map, outline, initialFocus]);
   return null;
 }
 
-export default function DailyLeafletMap({ outline, territories, selectedId, onSelect }: Props) {
+export default function DailyLeafletMap({ outline, territories, selectedId, focusedId = selectedId, onSelect }: Props) {
   const [tileFailed, setTileFailed] = useState(false);
   // Esri Dark Gray Base keeps the map quiet so the colorful quiz territories
   // and pins stand out, while retaining the Leaflet overlays and interactions.
@@ -212,9 +249,10 @@ export default function DailyLeafletMap({ outline, territories, selectedId, onSe
   const byId = useMemo(() => new Map(territories.map((territory) => [territory.id, territory])), [territories]);
 
   return <div className="daily-map-canvas" aria-label="Interaktivna mapa dnevnih teritorija">
-    <MapContainer center={[44.0238466, 20.91029825]} zoom={6} minZoom={6} maxZoom={11} scrollWheelZoom zoomControl={false} attributionControl={false} fadeAnimation={false} maxBoundsViscosity={0.7}>
-      <FitOutline outline={outline} />
-      <ShiftMapForPanel open={Boolean(selectedId)} />
+    <MapContainer center={[44.0238466, 20.91029825]} zoom={6} minZoom={6} maxZoom={11} dragging={false} scrollWheelZoom={false} doubleClickZoom={false} touchZoom={false} boxZoom={false} keyboard={false} zoomControl={false} attributionControl={false} fadeAnimation={false} maxBoundsViscosity={0.7}>
+      <FitOutline outline={outline} focusedId={focusedId} territories={territories} />
+      <ObserveMapSize />
+      <FocusMapOnTerritory focusedId={focusedId} outline={outline} territories={territories} />
       <TileLayer url={tileUrl} maxZoom={Number.isInteger(tileMaxZoom) ? tileMaxZoom : 19} eventHandlers={{ tileerror: () => setTileFailed(true), tileload: () => setTileFailed(false) }} />
       <GeoJSON key={features.features.map((feature) => `${feature.properties?.territoryId}-${feature.properties?.status}-${feature.properties?.color}`).join('|')} data={features} style={(feature) => {
         const territory = byId.get(String(feature?.properties?.territoryId));
