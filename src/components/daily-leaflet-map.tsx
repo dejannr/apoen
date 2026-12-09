@@ -2,28 +2,107 @@
 
 import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import L from 'leaflet';
-import { GeoJSON, MapContainer, Marker, Popup, TileLayer, Tooltip, useMap } from 'react-leaflet';
+import { GeoJSON, MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet';
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
 
 export type MapTerritory = { id: string; cityName: string; areaLabel: string; latitude: number; longitude: number; geometry: Geometry; status: 'ACTIVE'|'COMPLETED'|'UNPLAYED'|'UNAVAILABLE'; color: string; label: string; basisPoints: number; baseAward: number|null; reward: number|null; maxBaseAward: number; attemptId?: string|null; challenge: null|{id:string;position:number;title:string;mode:string;category:string;timeLimitSec:number;maxBaseAward:number} };
 type Props = { outline: FeatureCollection; territories: MapTerritory[]; selectedId: string|null; onSelect: (id: string) => void; popupContent?: ReactNode };
+type LabelPlacement = { direction: 'left'|'right'; offset: number };
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character] ?? character);
 }
 
-function markerIcon(territory: MapTerritory, selected: boolean) {
+function markerIcon(territory: MapTerritory, selected: boolean, placement: LabelPlacement, isCurrent: boolean) {
   const status = territory.status.toLowerCase();
-  const statusLabel = territory.status === 'COMPLETED' ? 'Završeno' : territory.status === 'ACTIVE' ? 'U toku' : territory.status === 'UNPLAYED' ? 'Dostupno' : 'Nije dostupno';
   const color = /^#[\da-f]{6}$/i.test(territory.color) ? territory.color : '#C5A059';
-  const preview = selected ? `<span class="apoen-map-pin-preview"><strong>${escapeHtml(territory.cityName)}</strong><small>${statusLabel}</small></span>` : '';
+  const label = territory.challenge
+    ? `<span class="apoen-map-city-label is-${placement.direction}${isCurrent ? ' is-current' : ''}${territory.status === 'COMPLETED' ? ' is-completed' : ''}" style="--label-y:${placement.offset}px"><b>${String(territory.challenge.position).padStart(2, '0')}</b><span>${escapeHtml(territory.cityName)}</span></span>`
+    : '';
   return L.divIcon({
     className: `apoen-map-marker${selected ? ' is-selected' : ''}`,
-    html: `<span class="apoen-map-pin apoen-map-pin-${status}${selected ? ' is-selected' : ''}" style="--pin-color:${color}"><span class="apoen-map-pin-halo"></span><span class="apoen-map-pin-head"><span aria-hidden="true">${territory.status === 'COMPLETED' ? '✓' : territory.status === 'ACTIVE' ? '…' : '•'}</span></span>${preview}</span>`,
-    iconSize: selected ? [116, 68] : [36, 46],
-    iconAnchor: selected ? [18, 60] : [18, 43],
+    html: `<span class="apoen-map-pin apoen-map-pin-${status}${selected ? ' is-selected' : ''}" style="--pin-color:${color}"><span class="apoen-map-pin-halo"></span><span class="apoen-map-pin-head"><span aria-hidden="true">${territory.status === 'COMPLETED' ? '✓' : territory.status === 'ACTIVE' ? '…' : '•'}</span></span>${label}</span>`,
+    iconSize: [36, 46],
+    iconAnchor: [18, 43],
     tooltipAnchor: [0, -39],
   });
+}
+
+function arrangeCityLabels(map: L.Map, territories: MapTerritory[]): Record<string, LabelPlacement> {
+  const size = map.getSize();
+  const mobile = size.x < 600;
+  const fontSize = mobile ? 12 : 13;
+  const labelHeight = mobile ? 25 : 27;
+  const step = mobile ? 25 : 29;
+  const offsets = [0, -step, step, -step * 2, step * 2, -step * 3, step * 3, -step * 4, step * 4];
+  const points = territories.map((territory) => ({ territory, point: map.latLngToContainerPoint([territory.latitude, territory.longitude]) }));
+  const challengePoints = points.filter(({ territory }) => territory.challenge);
+  const density = (index: number) => challengePoints.reduce((sum, candidate, candidateIndex) => {
+    if (candidateIndex === index) return sum;
+    const dx = challengePoints[index].point.x - candidate.point.x;
+    const dy = challengePoints[index].point.y - candidate.point.y;
+    const distance = Math.hypot(dx, dy);
+    return sum + Math.max(0, 150 - distance) / 150;
+  }, 0);
+  const ordered = [...challengePoints].sort((a, b) => density(challengePoints.indexOf(b)) - density(challengePoints.indexOf(a)));
+  const placed: Array<{ left: number; top: number; right: number; bottom: number }> = [];
+  const result: Record<string, LabelPlacement> = {};
+  const pins = points.map(({ point }) => point);
+
+  for (const { territory, point } of ordered) {
+    const nameWidth = territory.cityName.length * fontSize * .58;
+    const width = Math.ceil(nameWidth + 40);
+    const preferred: LabelPlacement['direction'] = point.x < size.x / 2 ? 'left' : 'right';
+    let best: { score: number; placement: LabelPlacement; box: (typeof placed)[number] } | null = null;
+    for (const direction of [preferred, preferred === 'left' ? 'right' : 'left'] as const) {
+      for (const offset of offsets) {
+        const left = direction === 'right' ? point.x + 26 : point.x - 26 - width;
+        const top = point.y - 26 + offset - labelHeight / 2;
+        const box = { left, top, right: left + width, bottom: top + labelHeight };
+        const overflow = Math.max(0, 8 - box.left) + Math.max(0, box.right - size.x + 8) + Math.max(0, 8 - box.top) + Math.max(0, box.bottom - size.y + 8);
+        const labelOverlap = placed.reduce((sum, other) => {
+          const overlapX = Math.max(0, Math.min(box.right, other.right) - Math.max(box.left, other.left));
+          const overlapY = Math.max(0, Math.min(box.bottom, other.bottom) - Math.max(box.top, other.top));
+          return sum + overlapX * overlapY;
+        }, 0);
+        const pinOverlap = pins.reduce((sum, other) => {
+          if (other.x === point.x && other.y === point.y) return sum;
+          return sum + (other.x > box.left - 10 && other.x < box.right + 10 && other.y > box.top - 10 && other.y < box.bottom + 10 ? 1 : 0);
+        }, 0);
+        const preferredPenalty = direction === preferred ? 0 : 12;
+        const score = overflow * 1000 + labelOverlap * 4 + pinOverlap * 1200 + Math.abs(offset) * .2 + preferredPenalty;
+        const placement: LabelPlacement = { direction, offset };
+        if (!best || score < best.score) best = { score, placement, box };
+      }
+    }
+    if (best) {
+      result[territory.id] = best.placement;
+      placed.push(best.box);
+    }
+  }
+  return result;
+}
+
+function TerritoryMarkers({ territories, selectedId, onSelect }: Pick<Props, 'territories'|'selectedId'|'onSelect'>) {
+  const map = useMap();
+  const [placements, setPlacements] = useState<Record<string, LabelPlacement>>({});
+  const currentId = territories.find((territory) => territory.status === 'ACTIVE')?.id
+    ?? territories.filter((territory) => territory.status === 'UNPLAYED' && territory.challenge).sort((a, b) => (a.challenge?.position ?? 0) - (b.challenge?.position ?? 0))[0]?.id;
+  useEffect(() => {
+    const update = () => {
+      const next = arrangeCityLabels(map, territories);
+      setPlacements((current) => JSON.stringify(current) === JSON.stringify(next) ? current : next);
+    };
+    update();
+    map.on('moveend zoomend resize', update);
+    window.addEventListener('resize', update);
+    return () => {
+      map.off('moveend zoomend resize', update);
+      window.removeEventListener('resize', update);
+    };
+  }, [map, territories]);
+
+  return <>{territories.map((territory) => <Marker key={territory.id} position={[territory.latitude, territory.longitude]} icon={markerIcon(territory, selectedId === territory.id, placements[territory.id] ?? { direction: territory.longitude < 20.9 ? 'left' : 'right', offset: 0 }, currentId === territory.id)} title={`Grad ${territory.cityName}`} alt={`Otvori grad ${territory.cityName}`} keyboard eventHandlers={{ click: () => onSelect(territory.id) }} />)}</>;
 }
 
 function FitOutline({ outline }: { outline: FeatureCollection }) {
@@ -73,9 +152,7 @@ export default function DailyLeafletMap({ outline, territories, selectedId, onSe
         layer.on({ click: () => id && onSelect(id), mouseover: (event) => event.target.setStyle({ weight: status === 'ACTIVE' ? 3.5 : selectedId === id ? 3 : 2.5, fillOpacity: hoverOpacity }), mouseout: (event) => event.target.setStyle({ weight: status === 'ACTIVE' ? 3 : selectedId === id ? 2.75 : 2, fillOpacity: status === 'UNPLAYED' ? 0.38 : status === 'ACTIVE' ? 0.36 : 0.52 }) });
       }} />
       <GeoJSON data={countryOutline} style={{ color: '#f4f4f4', opacity: 0.94, weight: 2.5, fillOpacity: 0 }} interactive={false} />
-      {territories.map((territory) => <Marker key={territory.id} position={[territory.latitude, territory.longitude]} icon={markerIcon(territory, selectedId === territory.id)} title={`Grad ${territory.cityName}`} alt={`Otvori grad ${territory.cityName}`} keyboard eventHandlers={{ click: () => onSelect(territory.id) }}>
-        <Tooltip direction="top" offset={[0, -8]}>{territory.cityName} · {territory.label}{territory.basisPoints === 10000 ? ' · ★' : ''}</Tooltip>
-      </Marker>)}
+      <TerritoryMarkers territories={territories} selectedId={selectedId} onSelect={onSelect} />
       {territories.map((territory) => territory.id === selectedId && popupContent ? <Popup key={`popup-${territory.id}`} position={[territory.latitude, territory.longitude]} className="apoen-city-popup" closeButton={false} closeOnClick={false} autoPan autoPanPadding={[24, 24]} maxWidth={360} minWidth={280} offset={[28, -10]}>
         {popupContent}
       </Popup> : null)}
