@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-label="Teritorija">
+  <rect width="192" height="192" rx="38" fill="#091326" />
+  <rect x="12" y="12" width="168" height="168" rx="28" fill="none" stroke="#e3bd6d" stroke-width="3" />
+  <path d="M15.938 15.938A7.001 7.001 0 0 0 15 2a7.001 7.001 0 0 0-6.938 6.062M16 15a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z" transform="translate(67 33) scale(3.5)" fill="none" stroke="#e3bd6d" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="96" y="121" text-anchor="middle" fill="#f5f1e8" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" letter-spacing="1">TERITORIJA</text>
+  <text x="96" y="151" text-anchor="middle" fill="#b6c2d1" font-family="Arial, Helvetica, sans-serif" font-size="9" font-weight="600" letter-spacing="2">DNEVNI KVIZ</text>
+</svg>

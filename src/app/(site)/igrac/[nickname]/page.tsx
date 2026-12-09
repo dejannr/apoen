@@ -49,7 +49,7 @@ export default async function PublicProfile({ params }: { params: Promise<{ nick
       <p className="eyebrow">JAVNI PROFIL</p>
       <div className="public-profile-identity">
         <div className="public-profile-avatar" aria-hidden="true">{initials}</div>
-        <div><h1>{user.nickname}</h1><p>Profil igrača na Apoenu</p></div>
+        <div><h1>{user.nickname}</h1><p>Profil igrača na Teritoriji</p></div>
       </div>
       <div className="public-profile-stats" aria-label="Sezonski podaci igrača">
         <article><span>SEZONA</span><strong>{season ? seasonName(season.year, season.month) : 'Nema aktivne sezone'}</strong><small>{total ? `${money.format(total.totalAmount)} RSD osvojeno` : 'Još nema rezultata'}</small></article>

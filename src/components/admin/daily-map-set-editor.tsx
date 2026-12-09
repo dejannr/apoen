@@ -19,7 +19,7 @@ export default function DailyMapSetEditor({ setId }: { setId:string }) {
   const [busy,setBusy] = useState(false);
   const [message,setMessage] = useState('');
   const [selectedPreview,setSelectedPreview] = useState<string|null>(null);
-  const [importName,setImportName] = useState('APOEN mapa');
+  const [importName,setImportName] = useState('TERITORIJA mapa');
   const [importVersion,setImportVersion] = useState(2);
 
   const refresh = useCallback(async () => {

@@ -1,6 +1,6 @@
-# apoen
+# Teritorija
 
-Lokalna web/PWA kviz igra za Srbiju. Specifikacija je u `DO_MILION_CODEX_MVP_v1_1.md`.
+Lokalna web/PWA kviz igra za Srbiju sa dnevnim izazovima na mapi. Specifikacija je u `DO_MILION_CODEX_MVP_v1_1.md`.
 
 ## Lokalno pokretanje
 

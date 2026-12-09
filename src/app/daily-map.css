@@ -126,37 +126,36 @@
 .daily-map-page .daily-map-canvas{width:100%;height:100%;min-height:0;max-height:none;border:0;border-radius:0}
 .daily-map-back{position:absolute;z-index:1200;top:16px;left:16px;display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 15px;border:1px solid var(--border-strong);border-radius:13px;background:color-mix(in srgb,var(--surface) 92%,transparent);color:var(--text);font-weight:750;text-decoration:none;backdrop-filter:blur(12px)}
 .daily-map-back:hover{background:var(--surface-hover);color:var(--text)}
-.daily-map-back:focus-visible,.daily-map-territories>summary:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
-.daily-map-hud{position:absolute;z-index:1100;top:16px;right:16px;display:grid;grid-template-columns:auto minmax(88px,150px) auto;align-items:center;gap:8px 13px;min-width:300px;padding:12px 15px;border:1px solid var(--border-strong);border-radius:15px;background:color-mix(in srgb,var(--surface) 92%,transparent);color:var(--text);backdrop-filter:blur(12px)}
+.daily-map-back:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.daily-map-brand{position:absolute;z-index:1200;top:19px;right:20px;display:block;width:clamp(118px,16vw,190px);line-height:0}
+.daily-map-brand-logo{width:100%}
+.daily-map-brand:focus-visible{outline:3px solid var(--accent);outline-offset:5px;border-radius:3px}
+.daily-map-hud{position:absolute;z-index:1100;top:auto;right:auto;bottom:16px;left:16px;display:grid;grid-template-columns:auto minmax(88px,150px) auto;align-items:center;gap:8px 13px;min-width:300px;padding:12px 15px;border:1px solid var(--border-strong);border-radius:15px;background:color-mix(in srgb,var(--surface) 92%,transparent);color:var(--text);backdrop-filter:blur(12px)}
 .daily-map-hud-count,.daily-map-hud-reward{display:grid;gap:2px}.daily-map-hud-count>span,.daily-map-hud-reward>span{color:var(--text-muted);font-size:.58rem;font-weight:850;letter-spacing:.12em}.daily-map-hud-count>strong{font-size:1.08rem;line-height:1.1}.daily-map-hud-count>strong small{color:var(--text-muted);font-size:.75rem}.daily-map-hud-reward>strong{white-space:nowrap;font-size:1rem;font-variant-numeric:tabular-nums}.daily-map-hud-reward>strong small{color:var(--text-muted);font-size:.7rem}.daily-map-hud-track{height:7px;overflow:hidden;border-radius:99px;background:var(--surface-raised)}.daily-map-hud-track>span{display:block;height:100%;border-radius:inherit;background:var(--accent-fill);transition:width .25s ease}.daily-map-hud-joker{grid-column:1/-1;display:flex;justify-content:space-between;padding-top:7px;border-top:1px solid var(--border);color:var(--text-muted);font-size:.72rem}.daily-map-hud-joker strong{color:var(--text)}
-.daily-map-page .daily-mystery-panel{bottom:16px;left:16px;top:auto;width:min(330px,calc(100% - 32px));max-height:min(70dvh,680px);z-index:1100;border-color:var(--border-strong);background:color-mix(in srgb,var(--surface) 93%,transparent);backdrop-filter:blur(12px)}
+.daily-map-page .daily-mystery-panel{top:auto;right:16px;bottom:16px;left:auto;width:min(330px,calc(100% - 32px));max-height:min(70dvh,680px);z-index:1100;border-color:var(--border-strong);background:color-mix(in srgb,var(--surface) 93%,transparent);backdrop-filter:blur(12px)}
 .daily-map-page .daily-mystery-panel.is-open{overflow:auto}.daily-map-page .daily-mystery-content{max-height:calc(70dvh - 55px)}
-.daily-map-page .daily-map-territories{position:absolute;z-index:1100;right:16px;bottom:16px;width:max-content;max-width:calc(100% - 32px);color:var(--text)}
-.daily-map-page .daily-map-territories>summary{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:44px;padding:0 14px;border:1px solid var(--border-strong);border-radius:12px;background:color-mix(in srgb,var(--surface) 93%,transparent);font-size:.84rem;font-weight:750;cursor:pointer;list-style:none;backdrop-filter:blur(12px)}
-.daily-map-page .daily-map-territories>summary::-webkit-details-marker{display:none}.daily-map-page .daily-map-territories>summary>span{color:var(--text-muted);font-variant-numeric:tabular-nums}
-.daily-map-page .daily-map-territories-content{position:absolute;right:0;bottom:calc(100% + 8px);width:min(400px,calc(100vw - 32px));max-height:min(62dvh,560px);overflow:auto;padding:14px;border:1px solid var(--border-strong);border-radius:15px;background:var(--surface);color:var(--text)}
-.daily-map-page .daily-map-territories-content .daily-map-legend{gap:8px 12px;margin:0 0 10px;font-size:.68rem}.daily-map-page .daily-map-territories-content .daily-map-legend i{width:10px;height:10px;border-radius:3px}.daily-map-page .daily-map-territories-content .daily-city-list{grid-template-columns:1fr;margin:0;gap:6px}.daily-map-page .daily-map-territories-content .daily-city-option{padding:8px 9px}.daily-map-page .daily-map-territories-content .daily-map-disclaimer{margin:10px 0 0;font-size:.68rem}
 @media(max-width:760px){
  .daily-map-back{top:10px;left:10px;min-height:42px;padding:0 12px}
+ .daily-map-brand{top:15px;right:14px;width:clamp(112px,30vw,160px)}
  .daily-map-canvas .apoen-map-city-label{min-height:26px;padding:2px 6px 2px 3px;font-size:.72rem;gap:5px}
  .daily-map-canvas .apoen-map-city-label>b{min-width:21px;height:20px;font-size:.61rem}
- .daily-map-hud{top:10px;right:10px;grid-template-columns:auto minmax(70px,100px) auto;gap:7px;min-width:0;padding:9px 10px;border-radius:12px}
+ .daily-map-hud{top:auto;right:auto;bottom:10px;left:10px;grid-template-columns:auto minmax(70px,100px) auto;gap:7px;min-width:0;padding:9px 10px;border-radius:12px}
  .daily-map-hud-count>span,.daily-map-hud-reward>span{font-size:.52rem}.daily-map-hud-count>strong{font-size:.95rem}.daily-map-hud-reward>strong{font-size:.82rem}.daily-map-hud-joker{padding-top:5px;font-size:.66rem}
- .daily-map-page .daily-mystery-panel{bottom:10px;left:10px;width:min(250px,calc(100% - 20px));max-height:64dvh;border-radius:14px}
+ .daily-map-page .daily-mystery-panel{right:10px;bottom:10px;left:auto;width:min(250px,calc(50% - 12px));max-height:64dvh;border-radius:14px}
  .daily-map-page .daily-mystery-toggle{padding:12px;font-size:.83rem}.daily-map-page .daily-mystery-content{max-height:54dvh;padding:0 12px 12px}.daily-map-page .daily-mystery-panel>header{gap:6px;margin-bottom:9px}.daily-map-page .daily-mystery-panel h2{font-size:1.05rem}.daily-map-page .daily-mystery-panel .eyebrow{font-size:.58rem}.daily-map-page .daily-mystery-grid{border-radius:8px}
- .daily-map-page .daily-map-territories{right:10px;bottom:10px}.daily-map-page .daily-map-territories>summary{min-height:40px;padding:0 11px;font-size:.76rem}.daily-map-page .daily-map-territories-content{max-height:54dvh;padding:10px}.daily-map-page .daily-map-territories-content .daily-city-option{gap:6px;padding:7px}.daily-map-page .daily-map-territories-content .daily-city-result{font-size:.65rem}
 }
-@media(max-width:380px){.daily-map-back{min-height:38px;gap:5px;padding:0 9px;font-size:.8rem}.daily-map-hud{top:56px;grid-template-columns:auto minmax(55px,72px) auto;gap:6px;padding:8px}.daily-map-hud-reward>strong{font-size:.74rem}}
+@media(max-width:380px){.daily-map-back{min-height:38px;gap:5px;padding:0 9px;font-size:.8rem}.daily-map-hud{top:auto;bottom:10px;grid-template-columns:auto minmax(42px,1fr);gap:5px 6px;padding:7px 8px}.daily-map-hud-reward>strong{font-size:.7rem}}
 @media(prefers-reduced-motion:reduce){.daily-map-page .daily-map-hud-track>span{transition:none}}
 
 /* The daily quiz keeps the map and the active challenge side by side. */
 .daily-map-page:not(.daily-map-history-page) .daily-map-experience{display:grid;width:100%;height:100%;min-height:0;grid-template-columns:minmax(0,1fr) minmax(0,1fr);overflow:hidden}
 .daily-map-page:not(.daily-map-history-page) .daily-map-main{position:relative;min-width:0;min-height:0;overflow:hidden}
-.daily-map-page:not(.daily-map-history-page) .daily-map-main{padding:16px;background:var(--page-bg)}
+.daily-map-page:not(.daily-map-history-page) .daily-map-main{padding:16px;background:var(--surface)}
 .daily-map-page:not(.daily-map-history-page) .daily-map-stage{position:relative;width:100%;height:100%;min-height:0;overflow:hidden}
-.daily-map-page:not(.daily-map-history-page) .daily-map-stage{border:1px solid var(--border-strong);border-radius:18px}
-.daily-map-page:not(.daily-map-history-page) .daily-map-canvas{border-radius:inherit}
-.daily-map-page:not(.daily-map-history-page) .daily-map-quiz-column{position:relative;z-index:10;display:flex;min-width:0;min-height:0;flex-direction:column;overflow:hidden;border-left:1px solid var(--border-strong);background:var(--surface);color:var(--text)}
+.daily-map-page:not(.daily-map-history-page) .daily-map-stage{border:0;border-radius:18px;background:var(--surface)}
+.daily-map-page:not(.daily-map-history-page) .daily-map-canvas{border:0;border-radius:inherit;background:var(--surface)}
+.daily-map-page:not(.daily-map-history-page) .daily-map-canvas .leaflet-container{background:var(--surface)}
+.daily-map-page:not(.daily-map-history-page) .daily-map-quiz-column{position:relative;z-index:10;display:flex;min-width:0;min-height:0;flex-direction:column;overflow:hidden;background:var(--surface);color:var(--text)}
 .daily-map-page:not(.daily-map-history-page) .daily-map-quiz-column>.daily-city-panel{position:relative;inset:auto;display:flex;width:100%;height:100%;max-height:none;min-height:0;flex-direction:column;overflow:auto;padding:clamp(24px,4vw,64px);border:0;border-radius:0;background:transparent}
 .daily-map-quiz-column .daily-city-panel-header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:clamp(18px,3vh,34px)}
 .daily-map-quiz-column .daily-city-panel-header .eyebrow{margin:0 0 7px;color:var(--accent-text);font-size:.68rem;font-weight:850;letter-spacing:.14em}
@@ -194,7 +193,6 @@
 .daily-map-welcome-route>span:first-child{width:12px;height:12px;border-color:var(--accent-fill);background:var(--accent-fill)}
 .daily-map-welcome-route>span:not(:last-child){position:relative;margin-right:20px}
 .daily-map-welcome-route>span:not(:last-child)::after{position:absolute;top:3px;left:15px;width:23px;border-top:1px dashed var(--border-strong);content:""}
-.daily-map-page .daily-map-territories-content{width:min(400px,calc(50vw - 32px))}
 .quiz-attempt-embedded{height:100%;padding:clamp(20px,3vw,44px);overflow:hidden}
 .quiz-attempt-panel-header{padding:2px 0 17px}
 .quiz-attempt-panel-header h2{font-size:clamp(1.2rem,2vw,1.7rem)}
@@ -208,7 +206,7 @@
  .daily-map-page:not(.daily-map-history-page) .daily-map-experience{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(280px,42dvh) minmax(0,1fr);overflow:auto}
  .daily-map-page:not(.daily-map-history-page){height:100dvh;overflow:hidden}
  .daily-map-page:not(.daily-map-history-page) .daily-map-main{grid-row:1}
- .daily-map-page:not(.daily-map-history-page) .daily-map-quiz-column{grid-row:2;border-top:1px solid var(--border-strong);border-left:0}
+ .daily-map-page:not(.daily-map-history-page) .daily-map-quiz-column{grid-row:2;border:0}
  .daily-map-page:not(.daily-map-history-page) .daily-map-quiz-column>.daily-city-panel{padding:20px 24px max(22px,env(safe-area-inset-bottom))}
  .daily-map-welcome{justify-content:flex-start;padding:24px}
  .daily-map-welcome>.eyebrow{margin-bottom:8px}
@@ -217,19 +215,22 @@
  .daily-map-welcome-stats{margin-bottom:10px}
  .daily-map-welcome-stats>div{padding:10px 12px}
  .daily-map-welcome-route{display:none}
- .daily-map-page .daily-map-territories-content{width:min(400px,calc(100vw - 32px))}
  .quiz-attempt-embedded{padding:16px 22px max(14px,env(safe-area-inset-bottom))}
  .quiz-attempt-embedded .question-card{padding-top:12px}
 }
 @media(max-width:600px){
  .daily-map-page:not(.daily-map-history-page) .daily-map-experience{grid-template-rows:minmax(260px,40dvh) minmax(0,1fr)}
  .daily-map-back{top:10px;left:10px;min-height:40px;padding:0 10px;font-size:.8rem}
- .daily-map-hud{top:58px;right:auto;left:10px;grid-template-columns:auto minmax(64px,1fr) auto;gap:6px 8px;min-width:0;padding:8px 10px}
+ .daily-map-hud{top:auto;right:auto;bottom:10px;left:10px;width:calc(50% - 12px);grid-template-columns:auto minmax(38px,1fr);gap:5px 6px;min-width:0;padding:7px 8px}
+ .daily-map-hud-track{grid-column:2}
+ .daily-map-hud-reward{grid-column:1/-1;grid-row:2;display:flex;align-items:baseline;justify-content:space-between;gap:4px}
+ .daily-map-hud-reward>strong{font-size:.7rem}
+ .daily-map-hud-joker{grid-column:1/-1;grid-row:3;padding-top:4px;font-size:.58rem}
  .daily-map-hud-count>span,.daily-map-hud-reward>span{font-size:.48rem}
  .daily-map-hud-count>strong{font-size:.84rem}.daily-map-hud-reward>strong{font-size:.75rem}
  .daily-map-hud-joker{font-size:.62rem}
- .daily-map-page .daily-mystery-panel{bottom:10px;left:10px;width:min(220px,calc(100% - 20px))}
- .daily-map-page .daily-map-territories{right:10px;bottom:10px}
+ .daily-map-page .daily-mystery-panel{right:10px;bottom:10px;left:auto;width:calc(50% - 12px)}
+ .daily-map-page .daily-mystery-panel.is-open{width:min(320px,calc(100% - 20px))}
  .daily-map-page .daily-map-quiz-column>.daily-city-panel{padding:16px 16px max(18px,env(safe-area-inset-bottom))}
  .daily-city-hero{gap:10px;margin-bottom:14px}
  .daily-city-hero h2{font-size:1.8rem}
@@ -312,12 +313,10 @@
 .daily-map-page .daily-map-quiz-column .quiz-attempt-embedded .option{min-height:58px}
 .daily-map-page .daily-map-quiz-column .quiz-attempt-embedded .controls{margin-top:auto}
 .daily-map-page .daily-map-quiz-column .daily-map-notice{margin:8px 0;color:var(--danger-text)}
-.daily-map-page .daily-map-territories-content{width:min(400px,calc(50vw - 32px))}
 @media(max-width:980px){
  .daily-map-page:not(.daily-map-history-page) .daily-map-experience{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(280px,42dvh) minmax(0,1fr)}
  .daily-map-page .daily-map-quiz-column>.quiz-attempt-embedded{padding:16px 22px max(14px,env(safe-area-inset-bottom))}
  .daily-map-page .daily-map-quiz-column .quiz-attempt-embedded .question-card{padding-top:12px}
- .daily-map-page .daily-map-territories-content{width:min(400px,calc(100vw - 32px))}
 }
 @media(max-width:600px){
  .daily-map-page:not(.daily-map-history-page) .daily-map-experience{grid-template-rows:minmax(260px,40dvh) minmax(0,1fr)}
@@ -331,4 +330,51 @@
  .daily-map-page .daily-map-quiz-column .quiz-attempt-embedded .options{grid-template-columns:1fr;gap:6px;margin:9px 0}
  .daily-map-page .daily-map-quiz-column .quiz-attempt-embedded .option{min-height:42px;padding:8px 10px;font-size:.84rem}
  .daily-map-page .daily-map-quiz-column .quiz-attempt-embedded .controls{margin:8px 0}
+}
+
+/* Keep score visible in the quiz pane; show the daily image between questions. */
+.daily-map-quiz-column{display:flex;min-width:0;min-height:0;flex-direction:column}
+.daily-map-progress{position:relative;z-index:2;flex:none;padding:clamp(16px,2vw,28px) clamp(18px,3vw,48px) 14px;border-bottom:1px solid var(--border);background:var(--surface)}
+.daily-map-progress-values{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:11px}
+.daily-map-progress-count,.daily-map-progress-reward{display:grid;gap:3px}
+.daily-map-progress-count>span,.daily-map-progress-reward>span{color:var(--text-muted);font-size:.62rem;font-weight:850;letter-spacing:.13em}
+.daily-map-progress-count>strong{font-size:1.2rem;line-height:1.05;font-variant-numeric:tabular-nums}
+.daily-map-progress-count>strong small{color:var(--text-muted);font-size:.8rem}
+.daily-map-progress-reward{text-align:right}
+.daily-map-progress-reward>strong{font-size:1.2rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+.daily-map-progress-reward>strong small{color:var(--text-muted);font-size:.75rem}
+.daily-map-progress-track{height:6px;overflow:hidden;border-radius:99px;background:var(--surface-raised)}
+.daily-map-progress-track>span{display:block;height:100%;border-radius:inherit;background:var(--accent-fill);transition:width .3s ease}
+.daily-map-progress-joker{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px;color:var(--text-muted);font-size:.75rem}
+.daily-map-progress-joker strong{color:var(--text);font-weight:750}
+.daily-map-quiz-content{position:relative;display:flex;min-width:0;min-height:0;flex:1;flex-direction:column;overflow:auto}
+.daily-map-quiz-content>.daily-map-welcome{height:auto;flex:1}
+.daily-map-page .daily-map-quiz-content>.daily-city-panel{position:relative;inset:auto;display:flex;width:100%;height:auto;max-height:none;min-height:0;flex:1;flex-direction:column;overflow:auto;padding:clamp(20px,3vw,48px);border:0;border-radius:0;background:transparent}
+.daily-map-page .daily-map-quiz-content>.quiz-attempt-embedded{height:100%;min-height:0;flex:1;padding:clamp(16px,2vw,32px) clamp(18px,3vw,48px);overflow:hidden}
+.daily-map-page .daily-map-quiz-content .daily-mystery-panel{position:relative;z-index:1;inset:auto;width:auto;max-width:none;max-height:min(38dvh,360px);flex:none;margin:0 clamp(18px,3vw,48px) 12px;border-color:var(--border);border-radius:14px;background:var(--surface-raised);backdrop-filter:none}
+.daily-map-page .daily-map-quiz-content .daily-mystery-panel.is-open{overflow:auto;border-color:var(--accent-border)}
+.daily-map-page .daily-map-quiz-content .daily-mystery-toggle{padding:12px 15px;font-size:.84rem}
+.daily-map-page .daily-map-quiz-content .daily-mystery-content{max-height:calc(38dvh - 48px);padding:0 14px 14px}
+.daily-map-page .daily-map-quiz-content .daily-mystery-panel>header{margin-bottom:10px}
+.daily-map-page .daily-map-quiz-content .daily-mystery-panel h2{font-size:1.1rem}
+@media(max-width:980px){
+ .daily-map-progress{padding:12px 22px 10px}
+ .daily-map-progress-values{margin-bottom:8px}
+ .daily-map-page .daily-map-quiz-content>.daily-city-panel{padding:16px 22px max(18px,env(safe-area-inset-bottom))}
+ .daily-map-page .daily-map-quiz-content>.quiz-attempt-embedded{padding:14px 22px max(14px,env(safe-area-inset-bottom))}
+ .daily-map-page .daily-map-quiz-content .daily-mystery-panel{margin-right:22px;margin-left:22px}
+}
+@media(max-width:600px){
+ .daily-map-progress{padding:9px 15px 8px}
+ .daily-map-progress-values{margin-bottom:6px}
+ .daily-map-progress-count>span,.daily-map-progress-reward>span{font-size:.52rem}
+ .daily-map-progress-count>strong,.daily-map-progress-reward>strong{font-size:.98rem}
+ .daily-map-progress-track{height:5px}
+ .daily-map-progress-joker{margin-top:5px;font-size:.68rem}
+ .daily-map-page .daily-map-quiz-content>.daily-city-panel{padding:12px 15px max(14px,env(safe-area-inset-bottom))}
+ .daily-map-page .daily-map-quiz-content>.quiz-attempt-embedded{padding:10px 15px max(12px,env(safe-area-inset-bottom))}
+ .daily-map-page .daily-map-quiz-content .daily-mystery-panel{max-height:min(32dvh,270px);margin:0 15px 8px;border-radius:11px}
+ .daily-map-page .daily-map-quiz-content .daily-mystery-toggle{padding:9px 11px;font-size:.77rem}
+ .daily-map-page .daily-map-quiz-content .daily-mystery-content{max-height:calc(32dvh - 40px);padding:0 10px 10px}
+ .daily-map-page .daily-map-quiz-content .daily-mystery-panel h2{font-size:.98rem}
 }
