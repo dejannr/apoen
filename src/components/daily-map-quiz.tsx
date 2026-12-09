@@ -11,7 +11,15 @@ import { gameModeLabel } from '@/domain/game-copy';
 import type { MapTerritory } from '@/components/daily-leaflet-map';
 import LegacyTodayQuiz from '@/components/today-quiz';
 
-const LeafletMap = dynamic(() => import('@/components/daily-leaflet-map'), { ssr: false, loading: () => <div className="daily-map-loading">Učitavamo mapu…</div> });
+function MapLoading({ label }: { label: string }) {
+  return <div className="daily-map-loading" role="status" aria-live="polite">
+    <span className="daily-map-loading-pin" aria-hidden="true" />
+    <span className="daily-map-loading-label">{label}</span>
+    <span className="daily-map-loading-track" aria-hidden="true"><span /></span>
+  </div>;
+}
+
+const LeafletMap = dynamic(() => import('@/components/daily-leaflet-map'), { ssr: false, loading: () => <MapLoading label="Učitavamo mapu" /> });
 const money = new Intl.NumberFormat('sr-Latn-RS');
 type Mystery = { rows: number; columns: number; tileCount: number; revealedCount: number; tiles: { index: number; url: string }[]; solved: boolean; canGuess: boolean; nextBonus: number; nextBonusAfterOneMore: number; reward: number; lastGuessCorrect: boolean|null; answer: string|null; explanation: string|null };
 type MapPayload = { playDate: string; historical:boolean; map: { version: number; outlineGeoJson: { type:'FeatureCollection'; features: never[] }; attribution: string; territories: MapTerritory[] }; progress: { completedCount: number; totalChallenges: number; baseEarned: number; totalEarned: number; dailyBaseMax: number; territoriesWithReward: number; activeAttemptId: string|null; revision:number }; joker: { usedCount:number; limit:number; multiplier:number }; mystery:Mystery|null; activeAttemptId:string|null; rules:{guessCooldownSeconds:number} };
@@ -122,7 +130,7 @@ export default function DailyMapQuiz() {
     finally { setSendingGuess(false); }
   }
 
-  if (phase === 'loading') return <main className="daily-map-page"><section className="panel"><h1>Pripremamo današnju mapu…</h1></section></main>;
+  if (phase === 'loading') return <main className="daily-map-page"><MapLoading label="Pripremamo današnji kviz" /></main>;
   if (phase === 'legacy') return <LegacyTodayQuiz />;
   if (phase === 'unavailable') return <main className="daily-map-page"><section className="panel"><h1>Kviz za ovaj datum nije dostupan</h1><p>Izaberi neki od prethodnih dana iz arhive.</p><Link className="button" href="/kviz/istorija">Otvori arhivu</Link></section></main>;
   if (phase === 'error' || !data) return <main className="daily-map-page"><section className="panel"><h1>Mapa nije mogla da se učita</h1><p role="alert">{error}</p><button className="button" onClick={() => void load()}>Pokušaj ponovo</button></section></main>;

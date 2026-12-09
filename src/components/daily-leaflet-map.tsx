@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import L from 'leaflet';
 import { GeoJSON, MapContainer, Marker, Popup, TileLayer, Tooltip, useMap } from 'react-leaflet';
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
@@ -28,7 +28,7 @@ function markerIcon(territory: MapTerritory, selected: boolean) {
 
 function FitOutline({ outline }: { outline: FeatureCollection }) {
   const map = useMap();
-  useEffect(() => {
+  useLayoutEffect(() => {
     const bounds = L.geoJSON(outline).getBounds();
     if (bounds.isValid()) map.fitBounds(bounds.pad(0.12), { animate: false });
     map.setMaxBounds(bounds.pad(0.3));
@@ -58,7 +58,7 @@ export default function DailyLeafletMap({ outline, territories, selectedId, onSe
   const byId = useMemo(() => new Map(territories.map((territory) => [territory.id, territory])), [territories]);
 
   return <div className="daily-map-canvas" aria-label="Interaktivna mapa dnevnih teritorija">
-    <MapContainer center={[44.4, 20.4]} zoom={7} minZoom={6} maxZoom={11} scrollWheelZoom zoomControl={false} attributionControl={false} maxBoundsViscosity={0.7}>
+    <MapContainer center={[44.0238466, 20.91029825]} zoom={6} minZoom={6} maxZoom={11} scrollWheelZoom zoomControl={false} attributionControl={false} fadeAnimation={false} maxBoundsViscosity={0.7}>
       <FitOutline outline={outline} />
       <TileLayer url={tileUrl} maxZoom={Number.isInteger(tileMaxZoom) ? tileMaxZoom : 19} eventHandlers={{ tileerror: () => setTileFailed(true), tileload: () => setTileFailed(false) }} />
       <GeoJSON key={features.features.map((feature) => `${feature.properties?.territoryId}-${feature.properties?.status}-${feature.properties?.color}`).join('|')} data={features} style={(feature) => {
