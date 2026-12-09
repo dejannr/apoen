@@ -2,12 +2,72 @@
 
 import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import L from 'leaflet';
-import { GeoJSON, MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet';
+import { CircleMarker, GeoJSON, MapContainer, Marker, Pane, Polyline, Popup, TileLayer, useMap } from 'react-leaflet';
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
 
 export type MapTerritory = { id: string; cityName: string; areaLabel: string; latitude: number; longitude: number; geometry: Geometry; status: 'ACTIVE'|'COMPLETED'|'UNPLAYED'|'UNAVAILABLE'; color: string; label: string; basisPoints: number; baseAward: number|null; reward: number|null; maxBaseAward: number; attemptId?: string|null; challenge: null|{id:string;position:number;title:string;mode:string;category:string;timeLimitSec:number;maxBaseAward:number} };
 type Props = { outline: FeatureCollection; territories: MapTerritory[]; selectedId: string|null; onSelect: (id: string) => void; popupContent?: ReactNode };
 type LabelPlacement = { direction: 'left'|'right'; offset: number };
+type QuizRouteSegment = { id: string; positions: L.LatLng[]; completed: boolean };
+type QuizRouteStop = { id: string; position: L.LatLng; status: MapTerritory['status'] };
+type QuizRoute = { segments: QuizRouteSegment[]; stops: QuizRouteStop[] };
+
+function buildCurvedRoute(map: L.Map, territories: MapTerritory[]): QuizRoute {
+  const ordered = territories.filter((territory) => territory.challenge).sort((a, b) => (a.challenge?.position ?? 0) - (b.challenge?.position ?? 0));
+  if (ordered.length === 0) return { segments: [], stops: [] };
+  const zoom = map.getZoom();
+  // The pin artwork's pointed tip sits about 8 px above its Leaflet anchor.
+  const points = ordered.map((territory) => {
+    const point = map.project([territory.latitude, territory.longitude], zoom);
+    point.y -= 8;
+    return point;
+  });
+  const stops = ordered.map((territory, index) => ({ id: territory.id, position: map.unproject(points[index], zoom), status: territory.status }));
+  const segments: QuizRouteSegment[] = [];
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const before = points[Math.max(0, index - 1)];
+    const from = points[index];
+    const to = points[index + 1];
+    const after = points[Math.min(points.length - 1, index + 2)];
+    const samples = 14;
+    const positions: L.LatLng[] = [];
+    for (let step = 0; step <= samples; step += 1) {
+      const t = step / samples;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      const coordinate = (p0: number, p1: number, p2: number, p3: number) => .5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
+      const point = L.point(coordinate(before.x, from.x, to.x, after.x), coordinate(before.y, from.y, to.y, after.y));
+      positions.push(map.unproject(point, zoom));
+    }
+    segments.push({ id: `${ordered[index].challenge?.id}-${ordered[index + 1].challenge?.id}`, positions, completed: ordered[index].status === 'COMPLETED' });
+  }
+  return { segments, stops };
+}
+
+function CurvedQuizRoute({ territories }: { territories: MapTerritory[] }) {
+  const map = useMap();
+  const [route, setRoute] = useState<QuizRoute>({ segments: [], stops: [] });
+  useEffect(() => {
+    const update = () => setRoute(buildCurvedRoute(map, territories));
+    update();
+    map.on('zoomend', update);
+    return () => { map.off('zoomend', update); };
+  }, [map, territories]);
+  if (route.stops.length === 0) return null;
+  return <>
+    <Pane name="daily-quiz-route" style={{ zIndex: 420, pointerEvents: 'none' }}>
+      {route.segments.map((segment) => <Polyline key={`casing-${segment.id}`} positions={segment.positions} pathOptions={{ color: '#10151c', opacity: .84, weight: 7, lineCap: 'round', lineJoin: 'round', dashArray: segment.completed ? undefined : '9 8', interactive: false }} />)}
+      {route.segments.map((segment) => <Polyline key={segment.id} positions={segment.positions} pathOptions={{ color: segment.completed ? '#C5A059' : '#d0d5dd', opacity: segment.completed ? 1 : .8, weight: segment.completed ? 3.5 : 2.5, lineCap: 'round', lineJoin: 'round', dashArray: segment.completed ? undefined : '9 8', interactive: false }} />)}
+    </Pane>
+    <Pane name="daily-quiz-stops" style={{ zIndex: 610, pointerEvents: 'none' }}>
+      {route.stops.map((stop) => {
+        const done = stop.status === 'COMPLETED';
+        const active = stop.status === 'ACTIVE';
+        return <CircleMarker key={stop.id} center={stop.position} radius={done || active ? 4.5 : 3.5} pathOptions={{ color: '#121821', weight: 1.5, fillColor: done || active ? '#C5A059' : '#e3e6ea', fillOpacity: 1, interactive: false }} />;
+      })}
+    </Pane>
+  </>;
+}
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character] ?? character);
@@ -151,6 +211,7 @@ export default function DailyLeafletMap({ outline, territories, selectedId, onSe
         const hoverOpacity = status === 'UNPLAYED' ? 0.45 : status === 'ACTIVE' ? 0.42 : 0.58;
         layer.on({ click: () => id && onSelect(id), mouseover: (event) => event.target.setStyle({ weight: status === 'ACTIVE' ? 3.5 : selectedId === id ? 3 : 2.5, fillOpacity: hoverOpacity }), mouseout: (event) => event.target.setStyle({ weight: status === 'ACTIVE' ? 3 : selectedId === id ? 2.75 : 2, fillOpacity: status === 'UNPLAYED' ? 0.38 : status === 'ACTIVE' ? 0.36 : 0.52 }) });
       }} />
+      <CurvedQuizRoute territories={territories} />
       <GeoJSON data={countryOutline} style={{ color: '#f4f4f4', opacity: 0.94, weight: 2.5, fillOpacity: 0 }} interactive={false} />
       <TerritoryMarkers territories={territories} selectedId={selectedId} onSelect={onSelect} />
       {territories.map((territory) => territory.id === selectedId && popupContent ? <Popup key={`popup-${territory.id}`} position={[territory.latitude, territory.longitude]} className="apoen-city-popup" closeButton={false} closeOnClick={false} autoPan autoPanPadding={[24, 24]} maxWidth={360} minWidth={280} offset={[28, -10]}>
