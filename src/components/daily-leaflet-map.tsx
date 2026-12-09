@@ -1,16 +1,31 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
-import { CircleMarker, GeoJSON, MapContainer, Marker, Pane, Polyline, Popup, TileLayer, useMap } from 'react-leaflet';
+import { CircleMarker, GeoJSON, MapContainer, Marker, Pane, Polyline, TileLayer, useMap } from 'react-leaflet';
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
 
 export type MapTerritory = { id: string; cityName: string; areaLabel: string; latitude: number; longitude: number; geometry: Geometry; status: 'ACTIVE'|'COMPLETED'|'UNPLAYED'|'UNAVAILABLE'; color: string; label: string; basisPoints: number; baseAward: number|null; reward: number|null; maxBaseAward: number; attemptId?: string|null; challenge: null|{id:string;position:number;title:string;mode:string;category:string;timeLimitSec:number;maxBaseAward:number} };
-type Props = { outline: FeatureCollection; territories: MapTerritory[]; selectedId: string|null; onSelect: (id: string) => void; popupContent?: ReactNode };
+type Props = { outline: FeatureCollection; territories: MapTerritory[]; selectedId: string|null; onSelect: (id: string) => void };
 type LabelPlacement = { direction: 'left'|'right'; offset: number };
 type QuizRouteSegment = { id: string; positions: L.LatLng[]; completed: boolean };
 type QuizRouteStop = { id: string; position: L.LatLng; status: MapTerritory['status'] };
 type QuizRoute = { segments: QuizRouteSegment[]; stops: QuizRouteStop[] };
+
+function ShiftMapForPanel({ open }: { open: boolean }) {
+  const map = useMap();
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current === open) return;
+    const width = map.getSize().x;
+    if (width > 760) {
+      const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      map.panBy([open ? 165 : -165, 0], { animate, duration: .25 });
+    }
+    wasOpen.current = open;
+  }, [map, open]);
+  return null;
+}
 
 function buildCurvedRoute(map: L.Map, territories: MapTerritory[]): QuizRoute {
   const ordered = territories.filter((territory) => territory.challenge).sort((a, b) => (a.challenge?.position ?? 0) - (b.challenge?.position ?? 0));
@@ -175,7 +190,7 @@ function FitOutline({ outline }: { outline: FeatureCollection }) {
   return null;
 }
 
-export default function DailyLeafletMap({ outline, territories, selectedId, onSelect, popupContent }: Props) {
+export default function DailyLeafletMap({ outline, territories, selectedId, onSelect }: Props) {
   const [tileFailed, setTileFailed] = useState(false);
   // Esri Dark Gray Base keeps the map quiet so the colorful quiz territories
   // and pins stand out, while retaining the Leaflet overlays and interactions.
@@ -199,6 +214,7 @@ export default function DailyLeafletMap({ outline, territories, selectedId, onSe
   return <div className="daily-map-canvas" aria-label="Interaktivna mapa dnevnih teritorija">
     <MapContainer center={[44.0238466, 20.91029825]} zoom={6} minZoom={6} maxZoom={11} scrollWheelZoom zoomControl={false} attributionControl={false} fadeAnimation={false} maxBoundsViscosity={0.7}>
       <FitOutline outline={outline} />
+      <ShiftMapForPanel open={Boolean(selectedId)} />
       <TileLayer url={tileUrl} maxZoom={Number.isInteger(tileMaxZoom) ? tileMaxZoom : 19} eventHandlers={{ tileerror: () => setTileFailed(true), tileload: () => setTileFailed(false) }} />
       <GeoJSON key={features.features.map((feature) => `${feature.properties?.territoryId}-${feature.properties?.status}-${feature.properties?.color}`).join('|')} data={features} style={(feature) => {
         const territory = byId.get(String(feature?.properties?.territoryId));
@@ -214,9 +230,6 @@ export default function DailyLeafletMap({ outline, territories, selectedId, onSe
       <CurvedQuizRoute territories={territories} />
       <GeoJSON data={countryOutline} style={{ color: '#f4f4f4', opacity: 0.94, weight: 2.5, fillOpacity: 0 }} interactive={false} />
       <TerritoryMarkers territories={territories} selectedId={selectedId} onSelect={onSelect} />
-      {territories.map((territory) => territory.id === selectedId && popupContent ? <Popup key={`popup-${territory.id}`} position={[territory.latitude, territory.longitude]} className="apoen-city-popup" closeButton={false} closeOnClick={false} autoPan autoPanPadding={[24, 24]} maxWidth={360} minWidth={280} offset={[28, -10]}>
-        {popupContent}
-      </Popup> : null)}
     </MapContainer>
     {tileFailed && <div className="map-tile-fallback" role="status">Kartografski sloj trenutno nije dostupan. Prikazujemo teritorije i gradove na neutralnoj podlozi.</div>}
   </div>;

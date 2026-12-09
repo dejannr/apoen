@@ -2,14 +2,14 @@
 /* eslint-disable @next/next/no-img-element -- private image tiles need player auth headers; next/image cannot add them. */
 
 import dynamic from 'next/dynamic';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight } from '@untitledui/icons';
 import { ensurePlaySession, guestHeaders } from '@/client/guest-session';
 import { gameModeLabel } from '@/domain/game-copy';
 import type { MapTerritory } from '@/components/daily-leaflet-map';
 import LegacyTodayQuiz from '@/components/today-quiz';
+import QuizAttempt from '@/components/quiz-attempt';
 
 function MapLoading({ label }: { label: string }) {
   return <div className="daily-map-loading" role="status" aria-live="polite">
@@ -26,11 +26,11 @@ type MapPayload = { playDate: string; historical:boolean; map: { version: number
 type Phase = 'loading'|'map'|'legacy'|'unavailable'|'error';
 
 export default function DailyMapQuiz() {
-  const router = useRouter();
   const [phase, setPhase] = useState<Phase>('loading');
   const [data, setData] = useState<MapPayload|null>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
   const [selectedId, setSelectedId] = useState<string|null>(null);
+  const [activeAttemptId, setActiveAttemptId] = useState<string|null>(null);
   const [useJoker, setUseJoker] = useState(false);
   const [mysteryOpen, setMysteryOpen] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -48,12 +48,13 @@ export default function DailyMapQuiz() {
     if (response.status === 404) { setPhase(requestedDate ? 'unavailable' : 'legacy'); return; }
     const payload = await response.json() as MapPayload & { error?: string };
     if (!response.ok) throw new Error(payload.error ?? 'MAP_UNAVAILABLE');
-    if (payload.activeAttemptId && !payload.historical) { router.replace(`/kviz/${payload.activeAttemptId}`); return; }
     setData(payload);
     if (payload.mystery?.lastGuessCorrect === false) setMysteryOpen(true);
-    setSelectedId((current) => current && payload.map.territories.some((city) => city.id === current && city.status === 'UNPLAYED') ? current : null);
+    const activeTerritory = payload.historical ? undefined : payload.map.territories.find((city) => city.attemptId === payload.activeAttemptId || city.status === 'ACTIVE');
+    setActiveAttemptId(activeTerritory ? payload.activeAttemptId : null);
+    setSelectedId((current) => activeTerritory?.id ?? (current && payload.map.territories.some((city) => city.id === current) ? current : null));
     setPhase('map');
-  }, [router]);
+  }, []);
 
   // The request is asynchronous; load hydrates this client-only game after mount.
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -78,24 +79,23 @@ export default function DailyMapQuiz() {
     if (!selectedId) return;
     previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const focusFrame = window.requestAnimationFrame(() => {
-      const closeButton = window.matchMedia('(max-width: 760px)').matches
-        ? document.querySelector<HTMLButtonElement>('.daily-city-mobile-layer .daily-panel-close')
-        : document.querySelector<HTMLButtonElement>('.apoen-city-popup .daily-panel-close');
-      closeButton?.focus();
+      const target = document.querySelector<HTMLElement>('.daily-map-panel-layer .daily-panel-close, .daily-map-panel-layer .quiz-attempt-panel-header h2');
+      target?.focus();
     });
-    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setSelectedId(null); };
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape' && !activeAttemptId) setSelectedId(null); };
     window.addEventListener('keydown', closeOnEscape);
     return () => { window.cancelAnimationFrame(focusFrame); window.removeEventListener('keydown', closeOnEscape); previousFocus.current?.focus(); };
-  }, [selectedId]);
+  }, [selectedId, activeAttemptId]);
   const selected = data?.map.territories.find((territory) => territory.id === selectedId) ?? null;
+  const activeTerritory = data?.map.territories.find((territory) => territory.attemptId === activeAttemptId || territory.status === 'ACTIVE') ?? null;
   const selectTerritory = (id: string) => {
     document.querySelector<HTMLDetailsElement>('.daily-map-territories')?.removeAttribute('open');
+    if (activeAttemptId) return;
     setSelectedId(id);
     setUseJoker(false);
     setNotice('');
   };
   const challenge = selected?.challenge ?? null;
-  const mapFeatures = useMemo(() => ({ type: 'FeatureCollection' as const, features: data?.map.territories.map((territory) => ({ type: 'Feature' as const, properties: { territoryId: territory.id }, geometry: territory.geometry as never })) ?? [] }), [data?.map.territories]);
 
   async function startChallenge() {
     if (!challenge || selected?.status !== 'UNPLAYED' || starting || !data) return;
@@ -108,8 +108,17 @@ export default function DailyMapQuiz() {
         const messages: Record<string,string> = { ACTIVE_ATTEMPT:'Već imaš jedan izazov u toku.', ACTIVE_ATTEMPT_EXPIRED:'Prethodni izazov je istekao. Osveži mapu da vidiš rezultat.', ALREADY_PLAYED:'Ovaj grad je već odigran.', JOKER_UNAVAILABLE:'Dnevni džoker je već potrošen.', DAY_CLOSED:'Dnevni kviz je završen.' };
         throw new Error(messages[result.error ?? ''] ?? 'Izazov trenutno nije moguće pokrenuti.');
       }
-      if (result.attemptId) router.push(`/kviz/${result.attemptId}`);
+      if (result.attemptId) setActiveAttemptId(result.attemptId);
+      else throw new Error('Izazov nije mogao da se pokrene. Pokušaj ponovo.');
     } catch (reason) { setNotice((reason as Error).message); setStarting(false); }
+    finally { setStarting(false); }
+  }
+
+  async function returnToMap() {
+    setActiveAttemptId(null);
+    setUseJoker(false);
+    setNotice('');
+    try { await load(); } catch (reason) { setError((reason as Error).message); setPhase('error'); }
   }
 
   async function submitAnswer(event: React.FormEvent<HTMLFormElement>) {
@@ -138,19 +147,28 @@ export default function DailyMapQuiz() {
   const mystery = data.mystery;
   const solvedCount = data.progress.completedCount;
   const isComplete = solvedCount === data.progress.totalChallenges;
-  const cityPanel = selected && <section className="daily-city-panel" role="dialog" aria-label={`Grad ${selected.cityName}`} aria-live="polite"><button className="daily-panel-close" type="button" onClick={() => setSelectedId(null)} aria-label="Zatvori prikaz grada">×</button>
-    <div className="daily-city-kicker"><p className="daily-city-status">{selected.status === 'COMPLETED' ? `Završeno · ${money.format(selected.reward ?? 0)} RSD` : selected.status === 'ACTIVE' ? 'U toku' : 'Dostupno'}</p><p className="eyebrow"><span aria-hidden="true">●</span> {selected.cityName.toLocaleUpperCase('sr-Latn')}</p></div>
-    {challenge ? <><h2>{challenge.title}</h2><p className="daily-city-area">Oblast: {challenge.category}</p><dl className="daily-city-facts"><div><dt>Format</dt><dd>{gameModeLabel(challenge.mode)}</dd></div><div><dt>Vreme</dt><dd>{challenge.timeLimitSec} sekundi</dd></div><div><dt>Osnovna nagrada do</dt><dd>{money.format(challenge.maxBaseAward)} RSD</dd></div>{useJoker && <div><dt>Sa džokerom do</dt><dd>{money.format(challenge.maxBaseAward*data.joker.multiplier)} RSD</dd></div>}</dl>
-      {!data.historical && selected.status === 'UNPLAYED' && data.joker.usedCount<data.joker.limit && <label className="daily-joker-check"><input type="checkbox" checked={useJoker} onChange={(event)=>setUseJoker(event.target.checked)}/><span>Iskoristi dnevni džoker ×{data.joker.multiplier}</span></label>}
-      {!data.historical && data.joker.usedCount>=data.joker.limit && <p className="daily-joker-used">Dnevni džoker je iskorišćen.</p>}
+  const cityPanel = selected && <section className="daily-city-panel" aria-label={`Izazov u gradu ${selected.cityName}`}>
+    <header className="daily-city-panel-header"><div><p className="eyebrow">{challenge ? `PITANJE ${String(challenge.position).padStart(2, '0')} / 08` : 'TERITORIJA KVIZA'}</p><span className={`daily-city-status status-${selected.status.toLowerCase()}`}>{data.historical ? 'Arhivski kviz' : selected.status === 'COMPLETED' ? `Završeno · ${money.format(selected.reward ?? 0)} RSD` : selected.status === 'ACTIVE' ? 'Pitanje je u toku' : selected.status === 'UNAVAILABLE' ? 'Nije dostupno' : 'Spremno za igru'}</span></div><button className="daily-panel-close" type="button" onClick={() => setSelectedId(null)} aria-label="Zatvori prikaz grada">×</button></header>
+    <div className="daily-city-hero"><span className="daily-city-hero-mark" style={{ backgroundColor: selected.color }} aria-hidden="true"/><div><h2 tabIndex={-1}>{selected.cityName}</h2><p>{selected.areaLabel}</p></div></div>
+    {challenge ? <>
+      <div className="daily-challenge-intro"><span>IZAZOV</span><h3>{challenge.title}</h3><p>{challenge.category}</p></div>
+      <div className="daily-challenge-facts"><div><span>Format</span><strong>{gameModeLabel(challenge.mode)}</strong></div><div><span>Vreme</span><strong>{challenge.timeLimitSec} sekundi</strong></div><div className="daily-challenge-prize"><span>Osnovna nagrada do</span><strong>{money.format(challenge.maxBaseAward)} <small>RSD</small></strong></div>{useJoker && <div className="daily-challenge-prize"><span>Sa dnevnim džokerom</span><strong>{money.format(challenge.maxBaseAward*data.joker.multiplier)} <small>RSD</small></strong></div>}</div>
+      {!data.historical && selected.status === 'UNPLAYED' && data.joker.usedCount<data.joker.limit && <label className="daily-joker-check"><input type="checkbox" checked={useJoker} onChange={(event)=>setUseJoker(event.target.checked)}/><span><strong>Dnevni džoker ×{data.joker.multiplier}</strong><small>Udvostruči osvojenu nagradu</small></span></label>}
+      {!data.historical && data.joker.usedCount>=data.joker.limit && <p className="daily-joker-used">Dnevni džoker je već iskorišćen.</p>}
       {notice && <p className="daily-map-notice" role="status">{notice}</p>}
-      {!data.historical && <button type="button" className="button button-with-icon" onClick={()=>void startChallenge()} disabled={selected.status!=='UNPLAYED'||starting}>{starting?'Pokrećem…':'Započni izazov'}<ArrowRight className="ui-icon" aria-hidden="true"/></button>}
-    </> : <><h2>{selected.label}</h2><p>Ovaj grad nema dodeljen izazov u današnjem setu.</p></>}
+      {!data.historical && selected.status === 'UNPLAYED' && <button type="button" className="button button-with-icon daily-challenge-start" onClick={()=>void startChallenge()} disabled={starting}>{starting?'Pripremam pitanje…':`Započni pitanje ${challenge.position}`}<ArrowRight className="ui-icon" aria-hidden="true"/></button>}
+      {!data.historical && selected.status === 'COMPLETED' && <p className="daily-city-completed-note">Ovaj izazov je završen. Osvojeno: <strong>{money.format(selected.reward ?? 0)} RSD</strong></p>}
+    </> : <div className="daily-challenge-intro"><h3>{selected.label}</h3><p>U ovom gradu trenutno nema pitanja.</p></div>}
   </section>;
   return <main className="daily-map-page">
     <section className="daily-map-main" aria-label="Mapa dnevnog kviza">
-      <div className="daily-map-stage"><LeafletMap outline={data.map.outlineGeoJson} territories={data.map.territories} selectedId={selectedId} popupContent={cityPanel} onSelect={selectTerritory} />
-        {selected && <div className="daily-city-mobile-layer"><button className="daily-city-sheet-backdrop" type="button" onClick={() => setSelectedId(null)} aria-label="Zatvori prikaz grada"/><div className="daily-city-mobile-content">{cityPanel}</div></div>}
+      <div className="daily-map-stage"><LeafletMap outline={data.map.outlineGeoJson} territories={data.map.territories} selectedId={selectedId} onSelect={selectTerritory} />
+        {(selected || activeAttemptId) && <div className="daily-map-panel-layer">
+          <button className="daily-map-panel-backdrop" type="button" onClick={() => { if (!activeAttemptId) setSelectedId(null); }} aria-label="Zatvori prikaz pitanja" tabIndex={activeAttemptId ? -1 : 0}/>
+          <aside className={`daily-map-floating-panel${activeAttemptId ? ' is-playing' : ''}`} role="dialog" aria-label={activeAttemptId ? 'Pitanje u toku' : `Izazov u gradu ${selected?.cityName ?? ''}`}>
+            {activeAttemptId ? <QuizAttempt key={activeAttemptId} attemptId={activeAttemptId} embedded onMapExit={returnToMap} cityName={activeTerritory?.cityName ?? selected?.cityName} /> : cityPanel}
+          </aside>
+        </div>}
         <Link href="/" className="daily-map-back"><ArrowLeft className="ui-icon" aria-hidden="true"/><span>Početna</span></Link>
         <section className="daily-map-hud" aria-label="Napredak dnevnog kviza"><div className="daily-map-hud-count"><span>IZAZOVI</span><strong>{solvedCount}<small> / 8</small></strong></div><div className="daily-map-hud-track" role="progressbar" aria-label="Završeni izazovi" aria-valuemin={0} aria-valuemax={8} aria-valuenow={solvedCount}><span style={{width:`${solvedCount/8*100}%`}}/></div><div className="daily-map-hud-reward"><span>OSVOJENO</span><strong>{money.format(data.progress.totalEarned)} <small>RSD</small></strong></div><div className="daily-map-hud-joker">Džoker <strong>{Math.max(0, data.joker.limit - data.joker.usedCount)}</strong></div></section>
         {mystery && <section className={`daily-mystery-panel${mysteryOpen ? ' is-open' : ''}`} aria-label="Slika dana"><button type="button" className="daily-mystery-toggle" aria-expanded={mysteryOpen} aria-controls="daily-mystery-content" onClick={() => setMysteryOpen(!mysteryOpen)}>{mysteryOpen ? 'Zatvori sliku' : `Slika dana · ${mystery.revealedCount}/${mystery.tileCount}`} <span aria-hidden="true">{mysteryOpen ? '×' : '↗'}</span></button><div id="daily-mystery-content" className="daily-mystery-content"><header><div><p className="eyebrow">{data.historical ? 'SLIKA IZ ARHIVE' : 'MISTERIOZNA SLIKA'}</p><h2 id="daily-mystery-title">{data.historical ? 'Rešenje slike dana' : 'Pogodi sliku dana'}</h2></div>{!data.historical && <span>{mystery.revealedCount}/{mystery.tileCount}</span>}</header>
