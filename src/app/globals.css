@@ -237,3 +237,4 @@ body{background:var(--page-bg);color:var(--text);transition:background-color .18
 .admin-brand small{margin:0}
 .admin-brand-logo{width:min(100%,210px)}
 @media(max-width:560px){.site-brand{width:clamp(130px,42vw,170px)}}
+button:enabled{cursor:pointer}

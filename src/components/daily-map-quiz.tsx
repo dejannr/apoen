@@ -4,13 +4,13 @@
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight } from '@untitledui/icons';
+import { ArrowLeft, ArrowRight, Atom01, BarChart07, Car01, CheckCircle, ClockRewind, Film01, Globe01, HelpCircle, Lightbulb01, List, MusicNote01, Target01, Trophy01 } from '@untitledui/icons';
 import BrandLogo from '@/components/brand-logo';
 import { ensurePlaySession, guestHeaders } from '@/client/guest-session';
-import { gameModeLabel } from '@/domain/game-copy';
 import type { MapTerritory } from '@/components/daily-leaflet-map';
 import LegacyTodayQuiz from '@/components/today-quiz';
 import QuizAttempt from '@/components/quiz-attempt';
+import DenominationImage from '@/components/denomination-image';
 
 function MapLoading({ label }: { label: string }) {
   return <div className="daily-map-loading" role="status" aria-live="polite">
@@ -22,6 +22,27 @@ function MapLoading({ label }: { label: string }) {
 
 const LeafletMap = dynamic(() => import('@/components/daily-leaflet-map'), { ssr: false, loading: () => <MapLoading label="Učitavamo mapu" /> });
 const money = new Intl.NumberFormat('sr-Latn-RS');
+const MAX_CHALLENGE_TIME_SEC = 180;
+function categoryIcon(category: string) {
+  const slug = category.toLowerCase().replace(/đ/g, 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  if (slug.includes('geograf') || slug.includes('map')) return Globe01;
+  if (slug.includes('sport')) return Trophy01;
+  if (slug.includes('istor')) return ClockRewind;
+  if (slug.includes('film') || slug.includes('serij')) return Film01;
+  if (slug.includes('muzik')) return MusicNote01;
+  if (slug.includes('nauk')) return Atom01;
+  if (slug.includes('automobil') || slug.includes('auto')) return Car01;
+  if (slug.includes('opste-znanje') || slug.includes('opste')) return Lightbulb01;
+  return HelpCircle;
+}
+function CategoryIcon({ category }: { category: string }) {
+  const Icon = categoryIcon(category);
+  return <Icon className="daily-challenge-category-icon" aria-hidden="true" />;
+}
+function ChallengeIcon({ mode }: { mode: string }) {
+  const Icon = mode === 'EDGE' ? Target01 : mode === 'CONFIDENCE' ? CheckCircle : mode === 'ORDER' ? List : mode === 'HIGH_LOW' ? BarChart07 : HelpCircle;
+  return <Icon className="daily-challenge-visual-icon" aria-hidden="true" />;
+}
 type Mystery = { rows: number; columns: number; tileCount: number; revealedCount: number; tiles: { index: number; url: string }[]; solved: boolean; canGuess: boolean; nextBonus: number; nextBonusAfterOneMore: number; reward: number; lastGuessCorrect: boolean|null; answer: string|null; explanation: string|null };
 type MapPayload = { playDate: string; historical:boolean; map: { version: number; outlineGeoJson: { type:'FeatureCollection'; features: never[] }; attribution: string; territories: MapTerritory[] }; progress: { completedCount: number; totalChallenges: number; baseEarned: number; totalEarned: number; dailyBaseMax: number; territoriesWithReward: number; activeAttemptId: string|null; revision:number }; joker: { usedCount:number; limit:number; multiplier:number }; mystery:Mystery|null; activeAttemptId:string|null; rules:{guessCooldownSeconds:number} };
 type Phase = 'loading'|'map'|'legacy'|'unavailable'|'error';
@@ -159,11 +180,17 @@ export default function DailyMapQuiz() {
   const jokerAvailable = Boolean(!data.historical && selected?.status === 'UNPLAYED' && data.joker.usedCount < data.joker.limit);
   const formattedPlayDate = new Intl.DateTimeFormat('sr-Latn-RS', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${data.playDate}T12:00:00.000Z`));
   const cityPanel = selected && <section className="daily-city-panel" aria-label={`Izazov u gradu ${selected.cityName}`}>
-    <header className="daily-city-panel-header"><div><p className="eyebrow">{challenge ? `PITANJE ${String(challenge.position).padStart(2, '0')} / 08` : 'TERITORIJA KVIZA'}</p><span className={`daily-city-status status-${selected.status.toLowerCase()}`}>{data.historical ? 'Arhivski kviz' : selected.status === 'COMPLETED' ? `Završeno · ${money.format(selected.reward ?? 0)} RSD` : selected.status === 'ACTIVE' ? 'Pitanje je u toku' : selected.status === 'UNAVAILABLE' ? 'Nije dostupno' : 'Spremno za igru'}</span></div><button className="daily-panel-close" type="button" onClick={() => setSelectedId(null)} aria-label="Zatvori prikaz grada">×</button></header>
-    <div className="daily-city-hero"><span className="daily-city-hero-mark" style={{ backgroundColor: selected.color }} aria-hidden="true"/><div><h2 tabIndex={-1}>{selected.cityName}</h2><p>{selected.areaLabel}</p></div></div>
+    <header className="daily-city-panel-header"><div><p className="eyebrow">{challenge ? `PITANJE ${String(challenge.position).padStart(2, '0')} / 08` : 'TERITORIJA KVIZA'}</p>{(data.historical || selected.status !== 'UNPLAYED') && <span className={`daily-city-status status-${selected.status.toLowerCase()}`}>{data.historical ? 'Arhivski kviz' : selected.status === 'COMPLETED' ? `Završeno · ${money.format(selected.reward ?? 0)} RSD` : selected.status === 'ACTIVE' ? 'Pitanje je u toku' : 'Nije dostupno'}</span>}</div><button className="daily-panel-close" type="button" onClick={() => setSelectedId(null)} aria-label="Zatvori prikaz grada">×</button></header>
+    <div className="daily-city-hero"><div><h2 tabIndex={-1}>{selected.cityName}</h2><p>{selected.areaLabel}</p></div></div>
     {challenge ? <>
-      <div className="daily-challenge-intro"><span>IZAZOV</span><h3>{challenge.title}</h3><p>{challenge.category}</p></div>
-      <div className="daily-challenge-facts"><div><span>Format</span><strong>{gameModeLabel(challenge.mode)}</strong></div><div><span>Vreme</span><strong>{challenge.timeLimitSec} sekundi</strong></div><div className={`daily-challenge-prize${useJoker ? ' has-joker' : ''}`}><span>Maksimalna nagrada</span><div className="daily-challenge-prize-values"><strong>{money.format(challenge.maxBaseAward * (useJoker ? data.joker.multiplier : 1))} <small>RSD</small></strong></div></div></div>
+      <div className="daily-challenge-card">
+        <div className="daily-challenge-facts">
+          <div className="daily-challenge-fact"><div className="daily-challenge-fact-copy"><span>Izazov</span><strong>{challenge.title}</strong></div><span className="daily-challenge-visual"><ChallengeIcon mode={challenge.mode}/></span></div>
+          <div className="daily-challenge-fact"><div className="daily-challenge-fact-copy"><span>Kategorija</span><strong>{challenge.category}</strong></div><span className="daily-challenge-visual"><CategoryIcon category={challenge.category}/></span></div>
+          <div className="daily-challenge-fact daily-challenge-duration"><div className="daily-challenge-fact-copy"><span>Vreme</span><strong>{challenge.timeLimitSec} sekundi</strong></div><span className="daily-challenge-time-ring" style={{ background: `conic-gradient(from -90deg, var(--accent-fill) ${Math.min(challenge.timeLimitSec / MAX_CHALLENGE_TIME_SEC * 100, 100)}%, var(--border) 0)` }} aria-hidden="true"><strong>{challenge.timeLimitSec}</strong></span></div>
+          <div className={`daily-challenge-fact daily-challenge-prize${useJoker ? ' has-joker' : ''}`}><div className="daily-challenge-fact-copy"><span>Nagrada</span><strong>{money.format(challenge.maxBaseAward * (useJoker ? data.joker.multiplier : 1))} <small>RSD</small></strong></div><span className="daily-challenge-prize-notes" aria-hidden="true">{Array.from({ length: useJoker ? data.joker.multiplier : 1 }, (_, index) => <DenominationImage key={index} amount={challenge.maxBaseAward} alt="" className="daily-challenge-prize-note" sizes="(max-width: 600px) 36px, 48px" />)}</span></div>
+        </div>
+      </div>
       {jokerAvailable && <label className={`daily-joker-check${useJoker ? ' is-selected' : ''}`}><input type="checkbox" checked={useJoker} onChange={(event)=>setUseJoker(event.target.checked)}/><span className="daily-joker-symbol" aria-hidden="true">×{data.joker.multiplier}</span><span className="daily-joker-copy"><strong>Dnevni džoker</strong><small>{data.joker.multiplier === 2 ? 'Duplira nagradu iz ovog pitanja' : `Osvojena nagrada se množi ×${data.joker.multiplier}`}</small></span><span className="daily-joker-choice" aria-hidden="true">{useJoker ? 'Izabran' : 'Izaberi'}</span></label>}
       {!data.historical && data.joker.usedCount>=data.joker.limit && <p className="daily-joker-used">Dnevni džoker je već iskorišćen.</p>}
       {notice && <p className="daily-map-notice" role="status">{notice}</p>}
