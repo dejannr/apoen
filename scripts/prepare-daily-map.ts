@@ -117,7 +117,7 @@ async function main() {
     }
     await tx.adminAudit.create({ data: { actorId: admin.id, action: 'EDIT', entityType: 'DAILY_SET', entityId: target.id, details: { clonedFrom: source.id, sourceDate, playDate, mapVersionId: map.id, tileCount } } });
     return { dailySetId: target.id, challengeCount: challenges.length, tileCount, mapVersion: map.version, answer: sourcePuzzle.answer };
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 60_000 });
 
   const published = await publishDailySet(result.dailySetId, admin.id);
   if (!published.set || published.errors.length) throw new Error(`PUBLISH_VALIDATION_FAILED: ${published.errors.join('; ')}`);

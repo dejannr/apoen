@@ -15,7 +15,7 @@ async function player() {
 }
 
 async function todayEdge() {
-  return db.challenge.findFirstOrThrow({ where: { mode: 'EDGE', dailySet: { status: 'PUBLISHED', playDate: today, season: { status: 'PUBLISHED' } } }, include: { options: { orderBy: { sortOrder: 'asc' } } } });
+  return db.challenge.findFirstOrThrow({ where: { mode: 'EDGE', dailySet: { status: 'PUBLISHED', playDate: today, season: { status: 'PUBLISHED' } } }, include: { options: { orderBy: { sortOrder: 'asc' } }, dailySet: { select: { rulesSnapshot: true } } } });
 }
 
 async function attemptBanknoteCount(attemptId: string) {
@@ -89,7 +89,7 @@ describe('game transaction concurrency', () => {
     expect(await db.seasonTotal.findUnique({ where: { userId_seasonId: { userId: user.id, seasonId: challenge.seasonId } } })).toMatchObject({ totalAmount: 5000, completedCount: 1 });
   });
 
-  it('awards the configured map joker multiplier through the banknote ledger', async () => {
+  it('awards a fixed 2x map joker through the banknote ledger', async () => {
     const user = await player();
     const challenge = await todayEdge();
     const requestId = randomUUID();
@@ -97,17 +97,17 @@ describe('game transaction concurrency', () => {
     const replay = await startAttempt(user.id, challenge.id, { requestId, useJoker: false }, db);
     expect(replay.attempt.id).toBe(started.attempt.id);
     expect(started.attempt.jokerUsed).toBe(true);
-    expect(started.attempt.jokerMultiplier).toBe(3);
+    expect(started.attempt.jokerMultiplier).toBe(2);
     const config = challenge.publicConfig as { target: string };
     const values = challenge.options.map((option) => ({ id: option.id, value: option.numericValue! }));
     const selected = values.find((left) => values.some((right) => right.id !== left.id && left.value + right.value === BigInt(config.target)));
     expect(selected).toBeDefined();
     const partner = values.find((right) => right.id !== selected!.id && selected!.value + right.value === BigInt(config.target));
     const result = await applyGameAction(user.id, started.attempt.id, { requestId: randomUUID(), expectedRevision: 0, kind: 'SUBMIT_SELECTION', payload: { optionIds: [selected!.id, partner!.id] } }, db);
-    expect((result as { result: { reward: number; payout: number } }).result).toMatchObject({ reward: 5000, payout: 15000 });
+    expect((result as { result: { reward: number; payout: number } }).result).toMatchObject({ reward: 5000, payout: 10000 });
     const event = await db.awardEvent.findUniqueOrThrow({ where: { sourceType_sourceId: { sourceType: 'CHALLENGE', sourceId: started.attempt.id } }, include: { banknotes: true } });
-    expect(event.totalAmount).toBe(15000);
-    expect(event.banknotes).toHaveLength(3);
+    expect(event.totalAmount).toBe(10000);
+    expect(event.banknotes).toHaveLength(2);
     expect(event.banknotes.reduce((sum, note) => sum + note.denomination, 0)).toBe(15000);
     expect(await db.dailyPlayerState.findUnique({ where: { userId_dailySetId: { userId: user.id, dailySetId: challenge.dailySetId } } })).toMatchObject({ completedCount: 1, baseEarned: 5000, jokerUsedCount: 1 });
   });

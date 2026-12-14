@@ -74,11 +74,11 @@ flowchart TD
  H -->|Svih osam zavrseno| I[Rezime dana i pogadjanje do kraja dana]
 ```
 
-## 5. Dnevni džoker ×3
+## 5. Dnevni džoker ×2
 
 Jedan džoker po igraču i lokalnom kalendarskom danu. Na pregledu bilo kog neodigranog grada može se uključiti/isključiti. Potrošnja nastaje isključivo pri uspešno potvrđenom server startu, u istoj transakciji kao kreiranje pokušaja. Nema promene nakon starta. Ako igrač osvoji 0, džoker je potrošen. Istek, odustajanje ili mrežni prekid ga ne vraćaju. Džoker množi stvarno osvojenu osnovnu nagradu, ne maksimalnu i ne samo savršen rezultat.
 
-Primer: osnovni apoen 2.000 RSD → tri novčanice po 2.000 RSD. Osnovni 5.000 → tri po 5.000. Nema novih apoena i nema spajanja novčanica. Džoker ne povećava otkrivenost slike, procenat teritorije niti bonus slike. Podesivi `jokerLimit` (MVP 1) i `jokerMultiplier` (MVP 3) čuvaju se kao snapshot objavljenih pravila dana; validirati pozitivne cele brojeve i razumne operativne granice. Prikazati pre starta osnovni maksimum i maksimum sa džokerom.
+Primer: osnovni apoen 2.000 RSD → dve novčanice po 2.000 RSD. Osnovni 5.000 → dve po 5.000. Nema novih apoena i nema spajanja novčanica. Džoker ne povećava otkrivenost slike, procenat teritorije niti bonus slike. `jokerLimit` je podesiv (MVP 1), dok je `jokerMultiplier` fiksno 2 i čuva se u snapshot-u pravila dana. Prikazati pre starta osnovni maksimum i maksimum sa džokerom.
 
 ## 6. Misteriozna slika dana
 
@@ -158,7 +158,7 @@ Ukloniti prethodni unique banknotes.attemptId koji je ograničavao na jednu nov�
 ```json
 {
   "jokerLimit": 1,
-  "jokerMultiplier": 3,
+  "jokerMultiplier": 2,
   "mysteryBonusByCompleted": [20000,17500,15000,12500,10000,7500,5000,2500],
   "guessCooldownSeconds": 5,
   "territoryBands": [
@@ -205,12 +205,12 @@ Dan se zatvara u lokalnu ponoć, bez makeup-a; timer je najkasnije do kraja dana
 - Map editor/import: spoljni GeoJSON, osam gradova, teritorije, vizuelni preview, validacija pokrivenosti i pinova, licenca; verzionisanje. Ub obavezan za ovaj map preset. Admin može pripremiti novu map verziju bez koda.
 - Daily set editor: dodela osam pitanja gradovima, prikaz kategorija/formata, tačno dva pitanja po formatu, validacija maksimalnih nagrada, zakazivanje objave.
 - Mystery editor: upload slike, naziv i opis, alias-i, broj redova/kolona, permutacija otkrivanja, preview po procentima, server-side sečenje, validacija kompletnosti; privatne pločice.
-- Rules editor: broj i multiplikator džokera, bonus po broju završenih, cooldown, pragovi i boje. Validirati sve pre objave. Objavljen set, geometrije, slika i pravila immutable; za buduće dane koristiti kopiju/verziju. Audit izmene.
+- Rules editor: broj džokera, fiksni multiplikator 2×, bonus po broju završenih, cooldown, pragovi i boje. Validirati sve pre objave. Objavljen set, geometrije, slika i pravila immutable; za buduće dane koristiti kopiju/verziju. Audit izmene.
 - Ne koristiti seed kao jedini način upravljanja sadržajem. Seed je samo demonstracija. Novi dnevni set i mesečni predmeti mogu se objaviti bez promene source koda ili restarta.
 
 ## 12. Ekonomija
 
-Standardni maksimum osnovne zarade: 8 × 5.000 = 40.000. Jedan ×3 džoker dodaje do 10.000. Bonus slike do 20.000. Teorijski maksimum 70.000 dnevno, 2.100.000 za 30 dana, 2.170.000 za 31 dan. Ovo nije garantovan rezultat. Ako je osnovna zarada mala, moguće je pogoditi sliku i dobiti bonus. Mesečni pragovi kolekcionarskih predmeta ostaju podesivi u bazi; ne menjati automatski postojeće pragove bez odluke vlasnika proizvoda. Novac je virtuelan, bez realne isplate. Stare tvrdnje o maksimalnih 40.000 dnevno i jednoj novčanici po svakom izazovu važe samo za osnovnu nagradu, ne za ukupan rezultat sa dodacima.
+Standardni maksimum osnovne zarade: 8 × 5.000 = 40.000. Jedan ×2 džoker dodaje do 5.000. Bonus slike do 20.000. Teorijski maksimum 65.000 dnevno, 1.950.000 za 30 dana, 2.015.000 za 31 dan. Ovo nije garantovan rezultat. Ako je osnovna zarada mala, moguće je pogoditi sliku i dobiti bonus. Mesečni pragovi kolekcionarskih predmeta ostaju podesivi u bazi; ne menjati automatski postojeće pragove bez odluke vlasnika proizvoda. Novac je virtuelan, bez realne isplate. Stare tvrdnje o maksimalnih 40.000 dnevno i jednoj novčanici po svakom izazovu važe samo za osnovnu nagradu, ne za ukupan rezultat sa dodacima.
 
 ## 13. Testovi i kriterijumi prihvatanja
 

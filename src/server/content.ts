@@ -21,7 +21,8 @@ export async function validateDailySet(client:Client,id:string){
   if(order.length!==tileCount)errors.push('Redosled otkrivanja slike nije validan.');
  }
  const rules=set.rulesSnapshot as {jokerLimit?:number;jokerMultiplier?:number;guessCooldownSeconds?:number;mysteryBonusByCompleted?:number[];territoryBands?:{minBasisPoints:number;color:string;label:string}[]}|null;
- if(!rules||!Number.isInteger(rules.jokerLimit)||rules.jokerLimit!<0||rules.jokerLimit!>3||!Number.isInteger(rules.jokerMultiplier)||rules.jokerMultiplier!<1||rules.jokerMultiplier!>5||!Number.isInteger(rules.guessCooldownSeconds)||rules.guessCooldownSeconds!<1||rules.guessCooldownSeconds!>60)errors.push('Pravila džokera i ograničenja pokušaja nisu validna.');
+ if(!rules||!Number.isInteger(rules.jokerLimit)||rules.jokerLimit!<0||rules.jokerLimit!>3||!Number.isInteger(rules.guessCooldownSeconds)||rules.guessCooldownSeconds!<1||rules.guessCooldownSeconds!>60)errors.push('Pravila džokera i ograničenja pokušaja nisu validna.');
+ if(!rules||rules.jokerMultiplier!==2)errors.push('Dnevni džoker mora imati množilac 2×.');
  if(!rules||!Array.isArray(rules.mysteryBonusByCompleted)||rules.mysteryBonusByCompleted.length!==8||rules.mysteryBonusByCompleted.some((value,index,values)=>!Number.isInteger(value)||value<0||value%10!==0||(index>0&&values[index-1]<value)))errors.push('Bonus za sliku mora imati osam neopadajućih vrednosti deljivih sa 10.');
  if(!rules||!Array.isArray(rules.territoryBands)||rules.territoryBands.length!==4||rules.territoryBands.map(band=>band.minBasisPoints).join(',')!=='0,1,4000,8000'||rules.territoryBands.some(band=>!/^#[0-9a-f]{6}$/i.test(band.color)||!band.label.trim()))errors.push('Pragovi i boje teritorija nisu validni.');
  if(set.challenges.length!==8)errors.push('Set mora imati tačno osam izazova.');

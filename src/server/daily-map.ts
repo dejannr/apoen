@@ -6,7 +6,7 @@ import { publicRewardLadder } from '@/domain/reward-ladder';
 
 export const DEFAULT_DAILY_RULES = {
   jokerLimit: 1,
-  jokerMultiplier: 3,
+  jokerMultiplier: 2,
   mysteryBonusByCompleted: [20_000, 17_500, 15_000, 12_500, 10_000, 7_500, 5_000, 2_500],
   guessCooldownSeconds: 5,
   tileRows: 8,
@@ -25,6 +25,8 @@ export function dailyRules(snapshot: unknown) {
   return {
     ...DEFAULT_DAILY_RULES,
     ...rules,
+    // The product rule is now fixed at 2×, including already-published set snapshots.
+    jokerMultiplier: 2,
     mysteryBonusByCompleted: Array.isArray(rules.mysteryBonusByCompleted) ? rules.mysteryBonusByCompleted : [...DEFAULT_DAILY_RULES.mysteryBonusByCompleted],
     territoryBands: Array.isArray(rules.territoryBands) ? rules.territoryBands : [...DEFAULT_DAILY_RULES.territoryBands],
   };

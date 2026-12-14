@@ -25,6 +25,7 @@ const money = new Intl.NumberFormat('sr-Latn-RS');
 type Mystery = { rows: number; columns: number; tileCount: number; revealedCount: number; tiles: { index: number; url: string }[]; solved: boolean; canGuess: boolean; nextBonus: number; nextBonusAfterOneMore: number; reward: number; lastGuessCorrect: boolean|null; answer: string|null; explanation: string|null };
 type MapPayload = { playDate: string; historical:boolean; map: { version: number; outlineGeoJson: { type:'FeatureCollection'; features: never[] }; attribution: string; territories: MapTerritory[] }; progress: { completedCount: number; totalChallenges: number; baseEarned: number; totalEarned: number; dailyBaseMax: number; territoriesWithReward: number; activeAttemptId: string|null; revision:number }; joker: { usedCount:number; limit:number; multiplier:number }; mystery:Mystery|null; activeAttemptId:string|null; rules:{guessCooldownSeconds:number} };
 type Phase = 'loading'|'map'|'legacy'|'unavailable'|'error';
+type PanelStep = 'launch' | 'question' | 'image';
 
 export default function DailyMapQuiz() {
   const [phase, setPhase] = useState<Phase>('loading');
@@ -32,6 +33,7 @@ export default function DailyMapQuiz() {
   const previousFocus = useRef<HTMLElement | null>(null);
   const [selectedId, setSelectedId] = useState<string|null>(null);
   const [activeAttemptId, setActiveAttemptId] = useState<string|null>(null);
+  const [panelStep, setPanelStep] = useState<PanelStep>('launch');
   const [useJoker, setUseJoker] = useState(false);
   const [mysteryOpen, setMysteryOpen] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -53,6 +55,9 @@ export default function DailyMapQuiz() {
     if (payload.mystery?.lastGuessCorrect === false) setMysteryOpen(true);
     const activeTerritory = payload.historical ? undefined : payload.map.territories.find((city) => city.attemptId === payload.activeAttemptId || city.status === 'ACTIVE');
     setActiveAttemptId(activeTerritory ? payload.activeAttemptId : null);
+    if (activeTerritory) setPanelStep('question');
+    else if (payload.historical && payload.mystery) { setPanelStep('image'); setMysteryOpen(true); }
+    else if (payload.mystery?.solved || payload.mystery?.lastGuessCorrect === false) { setPanelStep('image'); setMysteryOpen(true); }
     setSelectedId((current) => activeTerritory?.id ?? (current && payload.map.territories.some((city) => city.id === current) ? current : null));
     setPhase('map');
   }, []);
@@ -92,6 +97,8 @@ export default function DailyMapQuiz() {
   const selectTerritory = (id: string) => {
     if (activeAttemptId) return;
     setSelectedId(id);
+    setPanelStep('launch');
+    setMysteryOpen(false);
     setUseJoker(false);
     setNotice('');
   };
@@ -108,7 +115,7 @@ export default function DailyMapQuiz() {
         const messages: Record<string,string> = { ACTIVE_ATTEMPT:'Već imaš jedan izazov u toku.', ACTIVE_ATTEMPT_EXPIRED:'Prethodni izazov je istekao. Osveži mapu da vidiš rezultat.', ALREADY_PLAYED:'Ovaj grad je već odigran.', JOKER_UNAVAILABLE:'Dnevni džoker je već potrošen.', DAY_CLOSED:'Dnevni kviz je završen.' };
         throw new Error(messages[result.error ?? ''] ?? 'Izazov trenutno nije moguće pokrenuti.');
       }
-      if (result.attemptId) setActiveAttemptId(result.attemptId);
+      if (result.attemptId) { setActiveAttemptId(result.attemptId); setPanelStep('question'); }
       else throw new Error('Izazov nije mogao da se pokrene. Pokušaj ponovo.');
     } catch (reason) { setNotice((reason as Error).message); setStarting(false); }
     finally { setStarting(false); }
@@ -116,6 +123,8 @@ export default function DailyMapQuiz() {
 
   async function returnToMap() {
     setActiveAttemptId(null);
+    setPanelStep(data?.mystery ? 'image' : 'launch');
+    setMysteryOpen(Boolean(data?.mystery));
     setUseJoker(false);
     setNotice('');
     try { await load(); } catch (reason) { setError((reason as Error).message); setPhase('error'); }
@@ -147,20 +156,23 @@ export default function DailyMapQuiz() {
   const mystery = data.mystery;
   const solvedCount = data.progress.completedCount;
   const isComplete = solvedCount === data.progress.totalChallenges;
+  const jokerAvailable = Boolean(!data.historical && selected?.status === 'UNPLAYED' && data.joker.usedCount < data.joker.limit);
+  const formattedPlayDate = new Intl.DateTimeFormat('sr-Latn-RS', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${data.playDate}T12:00:00.000Z`));
   const cityPanel = selected && <section className="daily-city-panel" aria-label={`Izazov u gradu ${selected.cityName}`}>
     <header className="daily-city-panel-header"><div><p className="eyebrow">{challenge ? `PITANJE ${String(challenge.position).padStart(2, '0')} / 08` : 'TERITORIJA KVIZA'}</p><span className={`daily-city-status status-${selected.status.toLowerCase()}`}>{data.historical ? 'Arhivski kviz' : selected.status === 'COMPLETED' ? `Završeno · ${money.format(selected.reward ?? 0)} RSD` : selected.status === 'ACTIVE' ? 'Pitanje je u toku' : selected.status === 'UNAVAILABLE' ? 'Nije dostupno' : 'Spremno za igru'}</span></div><button className="daily-panel-close" type="button" onClick={() => setSelectedId(null)} aria-label="Zatvori prikaz grada">×</button></header>
     <div className="daily-city-hero"><span className="daily-city-hero-mark" style={{ backgroundColor: selected.color }} aria-hidden="true"/><div><h2 tabIndex={-1}>{selected.cityName}</h2><p>{selected.areaLabel}</p></div></div>
     {challenge ? <>
       <div className="daily-challenge-intro"><span>IZAZOV</span><h3>{challenge.title}</h3><p>{challenge.category}</p></div>
-      <div className="daily-challenge-facts"><div><span>Format</span><strong>{gameModeLabel(challenge.mode)}</strong></div><div><span>Vreme</span><strong>{challenge.timeLimitSec} sekundi</strong></div><div className="daily-challenge-prize"><span>Osnovna nagrada do</span><strong>{money.format(challenge.maxBaseAward)} <small>RSD</small></strong></div>{useJoker && <div className="daily-challenge-prize"><span>Sa dnevnim džokerom</span><strong>{money.format(challenge.maxBaseAward*data.joker.multiplier)} <small>RSD</small></strong></div>}</div>
-      {!data.historical && selected.status === 'UNPLAYED' && data.joker.usedCount<data.joker.limit && <label className="daily-joker-check"><input type="checkbox" checked={useJoker} onChange={(event)=>setUseJoker(event.target.checked)}/><span><strong>Dnevni džoker ×{data.joker.multiplier}</strong><small>Udvostruči osvojenu nagradu</small></span></label>}
+      <div className="daily-challenge-facts"><div><span>Format</span><strong>{gameModeLabel(challenge.mode)}</strong></div><div><span>Vreme</span><strong>{challenge.timeLimitSec} sekundi</strong></div><div className={`daily-challenge-prize${useJoker ? ' has-joker' : ''}`}><span>Maksimalna nagrada</span><div className="daily-challenge-prize-values"><strong>{money.format(challenge.maxBaseAward * (useJoker ? data.joker.multiplier : 1))} <small>RSD</small></strong></div></div></div>
+      {jokerAvailable && <label className={`daily-joker-check${useJoker ? ' is-selected' : ''}`}><input type="checkbox" checked={useJoker} onChange={(event)=>setUseJoker(event.target.checked)}/><span className="daily-joker-symbol" aria-hidden="true">×{data.joker.multiplier}</span><span className="daily-joker-copy"><strong>Dnevni džoker</strong><small>{data.joker.multiplier === 2 ? 'Duplira nagradu iz ovog pitanja' : `Osvojena nagrada se množi ×${data.joker.multiplier}`}</small></span><span className="daily-joker-choice" aria-hidden="true">{useJoker ? 'Izabran' : 'Izaberi'}</span></label>}
       {!data.historical && data.joker.usedCount>=data.joker.limit && <p className="daily-joker-used">Dnevni džoker je već iskorišćen.</p>}
       {notice && <p className="daily-map-notice" role="status">{notice}</p>}
       {!data.historical && selected.status === 'UNPLAYED' && <button type="button" className="button button-with-icon daily-challenge-start" onClick={()=>void startChallenge()} disabled={starting}>{starting?'Pripremam pitanje…':`Započni pitanje ${challenge.position}`}<ArrowRight className="ui-icon" aria-hidden="true"/></button>}
       {!data.historical && selected.status === 'COMPLETED' && <p className="daily-city-completed-note">Ovaj izazov je završen. Osvojeno: <strong>{money.format(selected.reward ?? 0)} RSD</strong></p>}
+      {!data.historical && selected.status === 'COMPLETED' && mystery && <button type="button" className="daily-image-reopen" onClick={() => { setPanelStep('image'); setMysteryOpen(true); }}>Otvori sliku dana <ArrowRight className="ui-icon" aria-hidden="true"/></button>}
     </> : <div className="daily-challenge-intro"><h3>{selected.label}</h3><p>U ovom gradu trenutno nema pitanja.</p></div>}
   </section>;
-  const mysteryPanel = mystery && <section className={`daily-mystery-panel${mysteryOpen ? ' is-open' : ''}`} aria-label="Slika dana"><button type="button" className="daily-mystery-toggle" aria-expanded={mysteryOpen} aria-controls="daily-mystery-content" onClick={() => setMysteryOpen(!mysteryOpen)}>{mysteryOpen ? 'Zatvori sliku' : `Slika dana · ${mystery.revealedCount}/${mystery.tileCount}`} <span aria-hidden="true">{mysteryOpen ? '×' : '↗'}</span></button><div id="daily-mystery-content" className="daily-mystery-content"><header><div><p className="eyebrow">{data.historical ? 'SLIKA IZ ARHIVE' : 'MISTERIOZNA SLIKA'}</p><h2 id="daily-mystery-title">{data.historical ? 'Rešenje slike dana' : 'Pogodi sliku dana'}</h2></div>{!data.historical && <span>{mystery.revealedCount}/{mystery.tileCount}</span>}</header>
+  const mysteryPanel = mystery && <section className={`daily-mystery-panel${mysteryOpen ? ' is-open' : ''}`} aria-label="Slika dana"><button type="button" className="daily-mystery-toggle" aria-expanded={mysteryOpen} aria-controls="daily-mystery-content" onClick={() => { if (panelStep === 'image' && mysteryOpen) { setPanelStep('launch'); setMysteryOpen(false); } else setMysteryOpen(!mysteryOpen); }}><span className="daily-mystery-toggle-copy"><strong>{data.historical ? 'Slika iz arhive' : 'Misteriozna slika'}</strong><small>{mystery.solved ? 'Pogođena' : `${mystery.revealedCount} od ${mystery.tileCount} delova otkriveno`}</small></span><span className="daily-mystery-toggle-end">{mysteryOpen ? 'Zatvori' : 'Otvori'}<span aria-hidden="true">{mysteryOpen ? '−' : '+'}</span></span><span className="daily-mystery-toggle-track" aria-hidden="true"><span style={{ width: `${mystery.tileCount ? (mystery.revealedCount / mystery.tileCount) * 100 : 0}%` }} /></span></button><div id="daily-mystery-content" className="daily-mystery-content"><header><div><p className="eyebrow">{data.historical ? 'SLIKA IZ ARHIVE' : 'MISTERIOZNA SLIKA'}</p><h2 id="daily-mystery-title">{data.historical ? 'Rešenje slike dana' : 'Pogodi sliku dana'}</h2></div>{!data.historical && <span>{mystery.revealedCount}/{mystery.tileCount}</span>}</header>
           <div className="daily-mystery-grid" role="img" aria-label={`${mystery.revealedCount} od ${mystery.tileCount} delova slike otkriveno`} style={{gridTemplateColumns:`repeat(${mystery.columns}, minmax(0,1fr))`}}>{Array.from({length:mystery.tileCount},(_,index)=>{const url=tileUrls[index];return url?<img key={index} src={url} alt="" aria-hidden="true" loading="lazy"/>:<span key={index} aria-hidden="true"/>})}</div>
           {mystery.solved || mystery.answer !== null ? <div className="daily-mystery-result"><strong>{mystery.solved ? 'Slika je pogođena' : 'Rešenje slike'}: {mystery.answer}</strong>{mystery.explanation && <p>{mystery.explanation}</p>}</div> : data.historical ? <p className="daily-mystery-hint">Slika nije bila pogođena tokom igre. Rešenje se prikazuje nakon završetka dana.</p> : <><p className="daily-mystery-bonus">Bonus za tačan odgovor sada: <strong>{money.format(mystery.nextBonus)} RSD</strong>{solvedCount<8&&<small>Posle sledećeg izazova: {money.format(mystery.nextBonusAfterOneMore)} RSD</small>}</p>
             {mystery.canGuess && !data.historical && <form className="daily-mystery-guess" onSubmit={(event)=>void submitAnswer(event)}><label htmlFor="daily-mystery-answer">Tvoj odgovor</label><div><input id="daily-mystery-answer" value={answer} onChange={(event)=>setAnswer(event.target.value)} maxLength={160} autoComplete="off"/><button className="button secondary" disabled={sendingGuess||!answer.trim()}>{sendingGuess?'Proveravam…':'Pogodi'}</button></div></form>}
@@ -170,7 +182,7 @@ export default function DailyMapQuiz() {
           </>}
           </div>
         </section>;
-  const nextTerritory = data.map.territories.filter((territory) => territory.challenge && territory.status === 'UNPLAYED').sort((a, b) => (a.challenge?.position ?? 0) - (b.challenge?.position ?? 0))[0] ?? null;
+  const nextTerritory = data.historical ? null : data.map.territories.filter((territory) => territory.challenge && territory.status === 'UNPLAYED').sort((a, b) => (a.challenge?.position ?? 0) - (b.challenge?.position ?? 0))[0] ?? null;
   const focusedId = activeAttemptId ? activeTerritory?.id ?? selectedId : selectedId;
   return <main className="daily-map-page">
     <div className="daily-map-experience">
@@ -182,19 +194,25 @@ export default function DailyMapQuiz() {
 
       </div>
       </section>
-      <aside className="daily-map-quiz-column" aria-label={activeAttemptId ? 'Pitanje u toku' : `Izazov u gradu ${selected?.cityName ?? ''}`}>
+      <aside className="daily-map-quiz-column" data-step={activeAttemptId ? 'question' : panelStep} aria-label={activeAttemptId ? 'Pitanje u toku' : `Izazov u gradu ${selected?.cityName ?? ''}`}>
         <header className="daily-map-progress" aria-label="Napredak dnevnog kviza">
+          <div className="daily-map-progress-heading"><span>{data.historical ? 'DNEVNI IZAZOV · ARHIVA' : 'DNEVNI IZAZOV'}</span><time dateTime={data.playDate}>{formattedPlayDate}</time></div>
           <div className="daily-map-progress-values"><div className="daily-map-progress-count"><span>IZAZOVI ZAVRŠENI</span><strong>{solvedCount}<small> / {data.progress.totalChallenges}</small></strong></div><div className="daily-map-progress-reward"><span>OSVOJENO</span><strong>{money.format(data.progress.totalEarned)} <small>RSD</small></strong></div></div>
           <div className="daily-map-progress-track" role="progressbar" aria-label="Završeni izazovi" aria-valuemin={0} aria-valuemax={data.progress.totalChallenges} aria-valuenow={solvedCount}><span style={{width:`${solvedCount/data.progress.totalChallenges*100}%`}}/></div>
-          <div className="daily-map-progress-joker"><span>DNEVNI DŽOKER</span><strong>{Math.max(0, data.joker.limit - data.joker.usedCount)} / {data.joker.limit}</strong></div>
         </header>
         <div className="daily-map-quiz-content">
-        {!activeAttemptId && mysteryPanel}
         {activeAttemptId
           ? <QuizAttempt key={activeAttemptId} attemptId={activeAttemptId} embedded onMapExit={returnToMap} cityName={activeTerritory?.cityName ?? selected?.cityName} />
-          : selected
-            ? cityPanel
-            : <section className="daily-map-welcome">
+          : panelStep === 'image' && mystery
+            ? <section className="daily-image-step" aria-label="Sledeći korak: slika dana">
+                <div className="daily-image-step-result"><span>{selected?.status === 'COMPLETED' ? 'IZAZOV ZAVRŠEN' : 'UKUPNO OSVOJENO'}</span><strong>{money.format(selected?.status === 'COMPLETED' ? selected.reward ?? 0 : data.progress.totalEarned)} <small>RSD</small></strong></div>
+                <div className="daily-image-step-heading"><p className="eyebrow">SLEDEĆI KORAK</p><h1>{mystery.solved ? 'Slika dana je rešena' : 'Otkrij sliku dana'}</h1><p>{mystery.solved ? 'Pogledaj rešenje, pa nastavi na sledeći izazov.' : 'Svaki završeni izazov otkriva još delova slike. Pogodi je i osvoji dodatni bonus.'}</p></div>
+                {mysteryPanel}
+                {nextTerritory ? <button className="daily-image-step-next" type="button" onClick={() => selectTerritory(nextTerritory.id)}><span><small>SLEDEĆA STANICA</small><strong>{String(nextTerritory.challenge?.position ?? 1).padStart(2, '0')} · {nextTerritory.cityName}</strong></span><ArrowRight className="ui-icon" aria-hidden="true"/></button> : <button className="daily-image-step-next" type="button" onClick={() => { setSelectedId(null); setPanelStep('launch'); setMysteryOpen(false); }}><span><small>DNEVNI IZAZOV</small><strong>{isComplete ? 'Svih osam izazova je završeno' : 'Nazad na mapu'}</strong></span><ArrowRight className="ui-icon" aria-hidden="true"/></button>}
+              </section>
+            : selected
+              ? cityPanel
+              : <section className="daily-map-welcome">
                 <p className="eyebrow">DNEVNI IZAZOV · {data.historical ? 'ARHIVA' : 'SRBIJA'}</p>
                 <h1>{isComplete ? 'Današnji kviz je završen' : 'Izaberi grad. Kreni po nagradu.'}</h1>
                 <p className="daily-map-welcome-copy">Osmislili smo osam kratkih izazova širom mape. Izaberi označeni grad da vidiš pitanje, nagradu i pravila pre početka.</p>

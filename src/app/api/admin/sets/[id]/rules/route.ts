@@ -6,7 +6,7 @@ import { sameOrigin } from '@/server/http';
 
 const schema = z.object({
   jokerLimit: z.number().int().min(0).max(3),
-  jokerMultiplier: z.number().int().min(1).max(5),
+  jokerMultiplier: z.literal(2),
   mysteryBonusByCompleted: z.array(z.number().int().min(0).max(100000).multipleOf(10)).length(8),
   guessCooldownSeconds: z.number().int().min(1).max(60),
   territoryBands: z.array(z.object({ minBasisPoints: z.number().int().min(0).max(10000), color: z.string().regex(/^#[0-9a-f]{6}$/i), label: z.string().trim().min(2).max(50) })).length(4),

@@ -2,9 +2,14 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { area, booleanPointInPolygon, difference, featureCollection, point, union } from '@turf/turf';
 import type { Feature, MultiPolygon, Polygon } from 'geojson';
-import { answerKey, hasDayClosed, mysteryBonusForCompleted, revealedTileCount, splitIntoBanknotes, tilePermutation } from '../../src/server/daily-map';
+import { answerKey, dailyRules, DEFAULT_DAILY_RULES, hasDayClosed, mysteryBonusForCompleted, revealedTileCount, splitIntoBanknotes, tilePermutation } from '../../src/server/daily-map';
 
 describe('daily map gameplay rules', () => {
+  it('uses a 2x daily joker by default', () => {
+    expect(DEFAULT_DAILY_RULES.jokerMultiplier).toBe(2);
+    expect(dailyRules({ jokerMultiplier: 3 }).jokerMultiplier).toBe(2);
+  });
+
   it('normalizes Serbian Latin and Cyrillic guesses consistently', () => {
     expect(answerKey('Priština')).toBe(answerKey('Приштина'));
     expect(answerKey('Đerdap')).toBe(answerKey('Ђердап'));

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { MapTerritory } from '@/components/daily-leaflet-map';
 
 const MapPreview = dynamic(() => import('@/components/daily-leaflet-map'), { ssr:false, loading:()=> <div className="daily-map-loading">Učitavamo pregled mape…</div> });
-const defaultRules = { jokerLimit:1, jokerMultiplier:3, mysteryBonusByCompleted:[20000,17500,15000,12500,10000,7500,5000,2500], guessCooldownSeconds:5, territoryBands:[{minBasisPoints:0,color:'#702F35',label:'Bez nagrade'},{minBasisPoints:1,color:'#AC594D',label:'Nizak rezultat'},{minBasisPoints:4000,color:'#035072',label:'Dobar rezultat'},{minBasisPoints:8000,color:'#522871',label:'Odličan rezultat'}] };
+const defaultRules = { jokerLimit:1, jokerMultiplier:2, mysteryBonusByCompleted:[20000,17500,15000,12500,10000,7500,5000,2500], guessCooldownSeconds:5, territoryBands:[{minBasisPoints:0,color:'#702F35',label:'Bez nagrade'},{minBasisPoints:1,color:'#AC594D',label:'Nizak rezultat'},{minBasisPoints:4000,color:'#035072',label:'Dobar rezultat'},{minBasisPoints:8000,color:'#522871',label:'Odličan rezultat'}] };
 type Territory = MapTerritory & { displayOrder:number };
 type Version = { id:string;name:string;version:number;outlineGeoJson:{type:'FeatureCollection';features:never[]};attribution:string;territories:Territory[] };
 type SetData = {id:string;playDate:string;status:string;mapVersion:Version|null;assignments:{challengeId:string;territoryId:string;cityName:string}[];rulesSnapshot:typeof defaultRules|null;puzzle:{hasAnswer:boolean;tileRows:number;tileColumns:number;tileCount:number}|null;challenges:{id:string;position:number;mode:string;title:string;category:{name:string}}[]};
@@ -32,7 +32,7 @@ export default function DailyMapSetEditor({ setId }: { setId:string }) {
     const current = Object.fromEntries(saved.assignments.map((item)=>[item.challengeId,item.territoryId]));
     if(saved.mapVersion&&saved.assignments.length===8)setAssignments(current);
     else if(mapped[0])setAssignments(Object.fromEntries(saved.challenges.map((challenge)=>[challenge.id,mapped[0].territories.find((territory)=>territory.displayOrder===challenge.position)?.id??''])));
-    if(saved.rulesSnapshot)setRules(saved.rulesSnapshot);
+    if(saved.rulesSnapshot)setRules({...saved.rulesSnapshot,jokerMultiplier:2});
     setImportVersion(Math.max(0,...mapped.map((version)=>version.version))+1);
   },[setId]);
 
@@ -85,7 +85,7 @@ export default function DailyMapSetEditor({ setId }: { setId:string }) {
     </div>
     <form className="admin-map-rules" onSubmit={(event)=>void saveRules(event)}>
       <h3>Pravila i nagrade</h3>
-      <div className="admin-map-form-row"><label>Broj džokera dnevno<input type="number" min="0" max="3" value={rules.jokerLimit} disabled={!editable||busy} onChange={(event)=>setRules({...rules,jokerLimit:Number(event.target.value)})}/></label><label>Množilac džokera<input type="number" min="1" max="5" value={rules.jokerMultiplier} disabled={!editable||busy} onChange={(event)=>setRules({...rules,jokerMultiplier:Number(event.target.value)})}/></label><label>Razmak između pogađanja (s)<input type="number" min="1" max="60" value={rules.guessCooldownSeconds} disabled={!editable||busy} onChange={(event)=>setRules({...rules,guessCooldownSeconds:Number(event.target.value)})}/></label><label>Bonus po broju završenih izazova<input value={rules.mysteryBonusByCompleted.join(', ')} disabled={!editable||busy} onChange={(event)=>setRules({...rules,mysteryBonusByCompleted:event.target.value.split(',').map((value)=>Number(value.trim())||0)})}/></label></div>
+      <div className="admin-map-form-row"><label>Broj džokera dnevno<input type="number" min="0" max="3" value={rules.jokerLimit} disabled={!editable||busy} onChange={(event)=>setRules({...rules,jokerLimit:Number(event.target.value)})}/></label><label>Množilac džokera · fiksno 2×<input type="number" min="2" max="2" value={2} disabled readOnly/></label><label>Razmak između pogađanja (s)<input type="number" min="1" max="60" value={rules.guessCooldownSeconds} disabled={!editable||busy} onChange={(event)=>setRules({...rules,guessCooldownSeconds:Number(event.target.value)})}/></label><label>Bonus po broju završenih izazova<input value={rules.mysteryBonusByCompleted.join(', ')} disabled={!editable||busy} onChange={(event)=>setRules({...rules,mysteryBonusByCompleted:event.target.value.split(',').map((value)=>Number(value.trim())||0)})}/></label></div>
       <div className="admin-map-band-list">{rules.territoryBands.map((band,index)=><div key={band.minBasisPoints}><span>{index===0?'0%':`${band.minBasisPoints/100}%+`}</span><input aria-label={`Boja praga ${index+1}`} value={band.color} disabled={!editable||busy} onChange={(event)=>setRules({...rules,territoryBands:rules.territoryBands.map((item,i)=>i===index?{...item,color:event.target.value}:item)})}/><input aria-label={`Oznaka praga ${index+1}`} value={band.label} disabled={!editable||busy} onChange={(event)=>setRules({...rules,territoryBands:rules.territoryBands.map((item,i)=>i===index?{...item,label:event.target.value}:item)})}/></div>)}</div>
       {editable&&<button className="button secondary" disabled={busy}>{busy?'Čuvam…':'Sačuvaj pravila dana'}</button>}
     </form>
