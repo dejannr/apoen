@@ -5,7 +5,7 @@ import L from 'leaflet';
 import { CircleMarker, GeoJSON, MapContainer, Marker, Pane, Polyline, TileLayer, useMap } from 'react-leaflet';
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
 
-export type MapTerritory = { id: string; cityName: string; areaLabel: string; latitude: number; longitude: number; geometry: Geometry; status: 'ACTIVE'|'COMPLETED'|'UNPLAYED'|'UNAVAILABLE'; color: string; label: string; basisPoints: number; baseAward: number|null; reward: number|null; maxBaseAward: number; attemptId?: string|null; challenge: null|{id:string;position:number;title:string;mode:string;category:string;timeLimitSec:number;maxBaseAward:number} };
+export type MapTerritory = { id: string; cityName: string; areaLabel: string; latitude: number; longitude: number; geometry: Geometry; status: 'ACTIVE'|'COMPLETED'|'UNPLAYED'|'UNAVAILABLE'; color: string; label: string; basisPoints: number; baseAward: number|null; reward: number|null; maxBaseAward: number; attemptId?: string|null; challenge: null|{id:string;position:number;title:string;mode:string;category:string;timeLimitSec:number;maxBaseAward:number;possibleRewards?:{label:string;reward:number}[]} };
 type Props = { outline: FeatureCollection; territories: MapTerritory[]; selectedId: string|null; focusedId?: string|null; onSelect: (id: string) => void };
 type LabelPlacement = { direction: 'left'|'right'; offset: number };
 type QuizRouteSegment = { id: string; positions: L.LatLng[]; completed: boolean };

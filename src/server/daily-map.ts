@@ -131,7 +131,7 @@ export async function getDailyMap(userId: string, date = belgradeDate()) {
       status: attempt?.status === 'ACTIVE' ? 'ACTIVE' as const : isDone ? 'COMPLETED' as const : 'UNPLAYED' as const,
       basisPoints: bp, color: band.color, label: band.label, reward: isDone ? attempt?.totalAward ?? (base * (attempt?.jokerUsed ? attempt.jokerMultiplier : 1)) : null,
       baseAward: isDone ? base : null, maxBaseAward: max, attemptId: attempt?.id ?? null,
-      challenge: { id: challenge.id, position: challenge.position, title: challenge.title, mode: challenge.mode, category: challenge.category.name, timeLimitSec: challenge.timeLimitSec, maxBaseAward: max },
+      challenge: { id: challenge.id, position: challenge.position, title: challenge.title, mode: challenge.mode, category: challenge.category.name, timeLimitSec: challenge.timeLimitSec, maxBaseAward: max, possibleRewards: publicRewardLadder(challenge.mode, challenge.rewardRules as never) },
     };
   });
   const nextBonusAfterOneMore = mysteryBonusForCompleted(completedCount + 1, rules.mysteryBonusByCompleted);

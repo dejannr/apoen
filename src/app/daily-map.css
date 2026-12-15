@@ -846,3 +846,35 @@
   .daily-map-quiz-column .daily-challenge-card .daily-challenge-prize-note{width:36px;height:17px}
   .daily-map-quiz-column .daily-challenge-card .daily-challenge-prize-note+img{margin-left:-13px}
 }
+.daily-map-quiz-column .daily-rewards-open{align-self:flex-start;min-height:0;margin:0!important;padding:0!important;border:0!important;background:transparent!important;color:var(--text-muted);font:inherit;font-size:.62rem;font-weight:650;line-height:1.2;text-align:left;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--text-muted) 50%,transparent);text-underline-offset:2px;white-space:normal}
+.daily-map-quiz-column .daily-rewards-open:hover{color:var(--accent-text);text-decoration-color:currentColor}
+.daily-rewards-dialog{width:min(560px,calc(100vw - 32px));max-width:none;max-height:min(82dvh,720px);margin:auto;padding:22px;border:1px solid var(--border);border-radius:18px;background:var(--surface);color:var(--text)}
+.daily-rewards-dialog::backdrop{background:rgb(0 0 0 / 68%);backdrop-filter:blur(2px)}
+.daily-rewards-dialog-header{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin-bottom:16px}
+.daily-rewards-dialog-header .eyebrow{margin:0 0 6px;font-size:.62rem}
+.daily-rewards-dialog-header h2{margin:0;font-size:1.5rem;line-height:1.15}
+.daily-rewards-dialog-header p:last-child{margin:7px 0 0;color:var(--text-muted);font-size:.9rem;line-height:1.4}
+.daily-rewards-dialog-close{display:grid;width:36px;height:36px;flex:0 0 36px;place-items:center;margin:0!important;padding:0;border:0;border-radius:50%;background:var(--surface-raised);color:var(--text);font-size:1.4rem;line-height:1}
+.daily-rewards-list{max-height:min(58dvh,520px);overflow-y:auto;padding-right:4px}
+.daily-reward-option{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:16px;padding:13px 2px;border-bottom:1px solid var(--border)}
+.daily-reward-option:last-child{border-bottom:0}
+.daily-reward-option-copy{display:grid;min-width:0;gap:5px}
+.daily-reward-option-copy>span{color:var(--text-muted);font-size:.82rem;line-height:1.35}
+.daily-reward-option-copy>strong{color:var(--accent-text);font-size:1.05rem;font-variant-numeric:tabular-nums}
+.daily-reward-option-copy>strong small{color:var(--text-muted);font-size:.68rem}
+.daily-reward-option-notes{display:flex;align-items:center;justify-content:flex-end;min-width:0;padding-right:2px}
+.daily-reward-option-note{display:block;width:54px;height:25px;object-fit:cover;border-radius:3px}
+.daily-reward-option-note+img{margin-left:-16px;transform:translateY(-2px) rotate(6deg)}
+.daily-reward-no-note{color:var(--text-muted);font-size:.72rem}
+.daily-rewards-empty{margin:0;padding:16px 0;color:var(--text-muted);font-size:.9rem}
+@media(max-width:600px){
+  .daily-map-quiz-column .daily-rewards-open{font-size:.56rem}
+  .daily-rewards-dialog{padding:18px;border-radius:15px}
+  .daily-rewards-dialog-header h2{font-size:1.3rem}
+  .daily-rewards-dialog-header p:last-child{font-size:.82rem}
+  .daily-reward-option{gap:10px;padding:11px 1px}
+  .daily-reward-option-copy>span{font-size:.75rem}
+  .daily-reward-option-copy>strong{font-size:.95rem}
+  .daily-reward-option-note{width:44px;height:20px}
+  .daily-reward-option-note+img{margin-left:-13px}
+}

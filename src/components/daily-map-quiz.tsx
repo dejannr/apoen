@@ -52,6 +52,8 @@ export default function DailyMapQuiz() {
   const [phase, setPhase] = useState<Phase>('loading');
   const [data, setData] = useState<MapPayload|null>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
+  const rewardsDialogRef = useRef<HTMLDialogElement | null>(null);
+  const [rewardsOpen, setRewardsOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string|null>(null);
   const [activeAttemptId, setActiveAttemptId] = useState<string|null>(null);
   const [panelStep, setPanelStep] = useState<PanelStep>('launch');
@@ -63,6 +65,13 @@ export default function DailyMapQuiz() {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [tileUrls, setTileUrls] = useState<Record<number, string>>({});
+
+  useEffect(() => {
+    const dialog = rewardsDialogRef.current;
+    if (!dialog) return;
+    if (rewardsOpen && !dialog.open) dialog.showModal();
+    else if (!rewardsOpen && dialog.open) dialog.close();
+  }, [rewardsOpen]);
 
   const load = useCallback(async () => {
     await ensurePlaySession();
@@ -109,7 +118,7 @@ export default function DailyMapQuiz() {
       const target = document.querySelector<HTMLElement>('.daily-map-quiz-column .daily-panel-close, .daily-map-quiz-column .quiz-attempt-panel-header h2');
       target?.focus();
     });
-    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape' && !activeAttemptId) setSelectedId(null); };
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape' && !activeAttemptId && !rewardsDialogRef.current?.open) setSelectedId(null); };
     window.addEventListener('keydown', closeOnEscape);
     return () => { window.cancelAnimationFrame(focusFrame); window.removeEventListener('keydown', closeOnEscape); previousFocus.current?.focus(); };
   }, [selectedId, activeAttemptId]);
@@ -117,6 +126,7 @@ export default function DailyMapQuiz() {
   const activeTerritory = data?.map.territories.find((territory) => territory.attemptId === activeAttemptId || territory.status === 'ACTIVE') ?? null;
   const selectTerritory = (id: string) => {
     if (activeAttemptId) return;
+    setRewardsOpen(false);
     setSelectedId(id);
     setPanelStep('launch');
     setMysteryOpen(false);
@@ -188,9 +198,13 @@ export default function DailyMapQuiz() {
           <div className="daily-challenge-fact"><div className="daily-challenge-fact-copy"><span>Izazov</span><strong>{challenge.title}</strong></div><span className="daily-challenge-visual"><ChallengeIcon mode={challenge.mode}/></span></div>
           <div className="daily-challenge-fact"><div className="daily-challenge-fact-copy"><span>Kategorija</span><strong>{challenge.category}</strong></div><span className="daily-challenge-visual"><CategoryIcon category={challenge.category}/></span></div>
           <div className="daily-challenge-fact daily-challenge-duration"><div className="daily-challenge-fact-copy"><span>Vreme</span><strong>{challenge.timeLimitSec} sekundi</strong></div><span className="daily-challenge-time-ring" style={{ background: `conic-gradient(from -90deg, var(--accent-fill) ${Math.min(challenge.timeLimitSec / MAX_CHALLENGE_TIME_SEC * 100, 100)}%, var(--border) 0)` }} aria-hidden="true"><strong>{challenge.timeLimitSec}</strong></span></div>
-          <div className={`daily-challenge-fact daily-challenge-prize${useJoker ? ' has-joker' : ''}`}><div className="daily-challenge-fact-copy"><span>Nagrada</span><strong>{money.format(challenge.maxBaseAward * (useJoker ? data.joker.multiplier : 1))} <small>RSD</small></strong></div><span className="daily-challenge-prize-notes" aria-hidden="true">{Array.from({ length: useJoker ? data.joker.multiplier : 1 }, (_, index) => <DenominationImage key={index} amount={challenge.maxBaseAward} alt="" className="daily-challenge-prize-note" sizes="(max-width: 600px) 36px, 48px" />)}</span></div>
+          <div className={`daily-challenge-fact daily-challenge-prize${useJoker ? ' has-joker' : ''}`}><div className="daily-challenge-fact-copy"><span>Maksimalna nagrada</span><strong>{money.format(challenge.maxBaseAward * (useJoker ? data.joker.multiplier : 1))} <small>RSD</small></strong><button type="button" className="daily-rewards-open" onClick={() => setRewardsOpen(true)}>Vidi sve nagrade</button></div><span className="daily-challenge-prize-notes" aria-hidden="true">{Array.from({ length: useJoker ? data.joker.multiplier : 1 }, (_, index) => <DenominationImage key={index} amount={challenge.maxBaseAward} alt="" className="daily-challenge-prize-note" sizes="(max-width: 600px) 36px, 48px" />)}</span></div>
         </div>
       </div>
+      <dialog ref={rewardsDialogRef} className="daily-rewards-dialog" aria-labelledby="daily-rewards-title" onClose={() => setRewardsOpen(false)} onCancel={(event) => { event.preventDefault(); setRewardsOpen(false); }}>
+        <header className="daily-rewards-dialog-header"><div><p className="eyebrow">MOGUĆE NAGRADE</p><h2 id="daily-rewards-title">{challenge.title}</h2><p>{useJoker ? 'Džoker je uključen — svaka nagrada se udvostručuje.' : 'Pregled nagrada za ovo pitanje.'}</p></div><button type="button" className="daily-rewards-dialog-close" onClick={() => setRewardsOpen(false)} aria-label="Zatvori pregled nagrada">×</button></header>
+        <div className="daily-rewards-list">{challenge.possibleRewards?.length ? challenge.possibleRewards.map((possibleReward, index) => <article className="daily-reward-option" key={`${possibleReward.label}-${index}`}><div className="daily-reward-option-copy"><span>{possibleReward.label}</span><strong>{money.format(possibleReward.reward * (useJoker ? data.joker.multiplier : 1))} <small>RSD</small></strong></div>{possibleReward.reward > 0 ? <span className="daily-reward-option-notes">{Array.from({ length: useJoker ? data.joker.multiplier : 1 }, (_, noteIndex) => <DenominationImage key={noteIndex} amount={possibleReward.reward} alt={`Novčanica od ${money.format(possibleReward.reward)} RSD`} className="daily-reward-option-note" sizes="(max-width: 600px) 42px, 54px" />)}</span> : <span className="daily-reward-no-note">Bez novčanice</span>}</article>) : <p className="daily-rewards-empty">Nema dostupnih podataka o nagradama.</p>}</div>
+      </dialog>
       {jokerAvailable && <label className={`daily-joker-check${useJoker ? ' is-selected' : ''}`}><input type="checkbox" checked={useJoker} onChange={(event)=>setUseJoker(event.target.checked)}/><span className="daily-joker-symbol" aria-hidden="true">×{data.joker.multiplier}</span><span className="daily-joker-copy"><strong>Dnevni džoker</strong><small>{data.joker.multiplier === 2 ? 'Duplira nagradu iz ovog pitanja' : `Osvojena nagrada se množi ×${data.joker.multiplier}`}</small></span><span className="daily-joker-choice" aria-hidden="true">{useJoker ? 'Izabran' : 'Izaberi'}</span></label>}
       {!data.historical && data.joker.usedCount>=data.joker.limit && <p className="daily-joker-used">Dnevni džoker je već iskorišćen.</p>}
       {notice && <p className="daily-map-notice" role="status">{notice}</p>}
