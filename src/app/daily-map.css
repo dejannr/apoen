@@ -80,6 +80,13 @@
 
 /* The city details stay attached to the selected map pin. */
 .daily-map-canvas .leaflet-marker-icon.apoen-map-marker{border:0;background:transparent;overflow:visible;cursor:pointer}
+.daily-map-canvas .leaflet-marker-icon.apoen-map-award-marker{border:0;background:transparent;overflow:visible;pointer-events:none}
+.daily-map-canvas .apoen-map-award-notes{position:relative;display:block;width:124px;height:74px;pointer-events:none}
+.daily-map-canvas .apoen-map-award-notes.has-joker{width:180px;height:84px}
+.daily-map-canvas .apoen-map-award-note{position:absolute;width:124px;height:auto;inset:auto;border:0;border-radius:0}
+.daily-map-canvas .apoen-map-award-note.is-single{left:0;top:0}
+.daily-map-canvas .apoen-map-award-note.is-back{left:0;top:9px;z-index:0;transform:rotate(-5deg)}
+.daily-map-canvas .apoen-map-award-note.is-front{left:56px;top:0;z-index:1}
 .daily-map-canvas .apoen-map-pin{position:relative;display:block;width:36px;height:46px;--pin-color:#C5A059}
 .daily-map-canvas .apoen-map-pin-halo{position:absolute;left:3px;top:2px;width:30px;height:30px;border:1px solid color-mix(in srgb,var(--pin-color) 60%,transparent);border-radius:50%;opacity:.48;transform:scale(.85);transition:transform .18s ease,opacity .18s ease}
 .daily-map-canvas .apoen-map-pin-head{position:absolute;left:5px;top:4px;width:26px;height:26px;display:grid;place-items:center;border:2px solid #fff;border-radius:50% 50% 50% 5px;transform:rotate(-45deg);background:var(--pin-color);color:#111820;box-shadow:0 0 0 2px #111820aa}

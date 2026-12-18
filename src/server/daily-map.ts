@@ -113,7 +113,7 @@ export async function getDailyMap(userId: string, date = belgradeDate()) {
   const nextBonus = mysteryBonusForCompleted(completedCount, rules.mysteryBonusByCompleted);
   const territories = set.mapVersion.territories.map((territory) => {
     const challenge = set.challenges.find((item) => item.territoryAssignment?.territoryId === territory.id);
-    if (!challenge) return { id: territory.id, cityName: territory.cityName, areaLabel: territory.areaLabel, latitude: Number(territory.latitude), longitude: Number(territory.longitude), geometry: territory.geometry, status: 'UNAVAILABLE' as const, basisPoints: 0, color: '#737985', label: 'Nije dodeljeno', challenge: null };
+    if (!challenge) return { id: territory.id, cityName: territory.cityName, areaLabel: territory.areaLabel, latitude: Number(territory.latitude), longitude: Number(territory.longitude), geometry: territory.geometry, status: 'UNAVAILABLE' as const, basisPoints: 0, color: '#737985', label: 'Nije dodeljeno', baseAward: null, reward: null, jokerUsed: false, challenge: null };
     const attempt = challenge.attempts[0];
     const isDone = Boolean(attempt && terminal(attempt.status));
     const base = isDone ? attempt?.baseAward ?? attempt?.finalReward ?? 0 : 0;
@@ -130,6 +130,7 @@ export async function getDailyMap(userId: string, date = belgradeDate()) {
       latitude: Number(territory.latitude), longitude: Number(territory.longitude), geometry: territory.geometry,
       status: attempt?.status === 'ACTIVE' ? 'ACTIVE' as const : isDone ? 'COMPLETED' as const : 'UNPLAYED' as const,
       basisPoints: bp, color: band.color, label: band.label, reward: isDone ? attempt?.totalAward ?? (base * (attempt?.jokerUsed ? attempt.jokerMultiplier : 1)) : null,
+      jokerUsed: Boolean(isDone && attempt?.jokerUsed),
       baseAward: isDone ? base : null, maxBaseAward: max, attemptId: attempt?.id ?? null,
       challenge: { id: challenge.id, position: challenge.position, title: challenge.title, mode: challenge.mode, category: challenge.category.name, timeLimitSec: challenge.timeLimitSec, maxBaseAward: max, possibleRewards: publicRewardLadder(challenge.mode, challenge.rewardRules as never) },
     };

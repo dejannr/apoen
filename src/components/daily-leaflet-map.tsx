@@ -4,13 +4,60 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import { CircleMarker, GeoJSON, MapContainer, Marker, Pane, Polyline, TileLayer, useMap } from 'react-leaflet';
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
+import pointOnFeature from '@turf/point-on-feature';
+import { DENOMINATION_IMAGE_PATHS } from '@/domain/denominations';
 
-export type MapTerritory = { id: string; cityName: string; areaLabel: string; latitude: number; longitude: number; geometry: Geometry; status: 'ACTIVE'|'COMPLETED'|'UNPLAYED'|'UNAVAILABLE'; color: string; label: string; basisPoints: number; baseAward: number|null; reward: number|null; maxBaseAward: number; attemptId?: string|null; challenge: null|{id:string;position:number;title:string;mode:string;category:string;timeLimitSec:number;maxBaseAward:number;possibleRewards?:{label:string;reward:number}[]} };
+export type MapTerritory = { id: string; cityName: string; areaLabel: string; latitude: number; longitude: number; geometry: Geometry; status: 'ACTIVE'|'COMPLETED'|'UNPLAYED'|'UNAVAILABLE'; color: string; label: string; basisPoints: number; baseAward: number|null; reward: number|null; jokerUsed: boolean; maxBaseAward: number; attemptId?: string|null; challenge: null|{id:string;position:number;title:string;mode:string;category:string;timeLimitSec:number;maxBaseAward:number;possibleRewards?:{label:string;reward:number}[]} };
 type Props = { outline: FeatureCollection; territories: MapTerritory[]; selectedId: string|null; focusedId?: string|null; onSelect: (id: string) => void };
 type LabelPlacement = { direction: 'left'|'right'; offset: number };
 type QuizRouteSegment = { id: string; positions: L.LatLng[]; completed: boolean };
 type QuizRouteStop = { id: string; position: L.LatLng; status: MapTerritory['status'] };
 type QuizRoute = { segments: QuizRouteSegment[]; stops: QuizRouteStop[] };
+
+const noRewardColor = '#8d303b';
+const banknoteBackgroundColors: Record<number, string> = {
+  10: '#a77a22',
+  20: '#24736f',
+  50: '#73527f',
+  100: '#28546d',
+  200: '#995b47',
+  500: '#647a48',
+  1000: '#9a524d',
+  2000: '#77733d',
+  5000: '#71608b',
+};
+function banknoteBackgroundColor(amount: number|null) {
+  return amount ? banknoteBackgroundColors[amount] ?? noRewardColor : noRewardColor;
+}
+function mapBanknotePath(amount: number|null) {
+  const imagePath = amount ? DENOMINATION_IMAGE_PATHS[amount] : undefined;
+  return imagePath && `${process.env.__NEXT_ROUTER_BASEPATH ?? ''}${imagePath.replace('/images/banknotes/', '/images/banknotes/map/').replace(/\.png$/, '.webp')}`;
+}
+
+function banknoteIcon(territory: MapTerritory) {
+  const image = mapBanknotePath(territory.baseAward);
+  if (!image) return null;
+  const notes = territory.jokerUsed
+    ? `<img class="apoen-map-award-note is-back" src="${image}" alt=""/><img class="apoen-map-award-note is-front" src="${image}" alt=""/>`
+    : `<img class="apoen-map-award-note is-single" src="${image}" alt=""/>`;
+  return L.divIcon({
+    className: 'apoen-map-award-marker',
+    html: `<span class="apoen-map-award-notes${territory.jokerUsed ? ' has-joker' : ''}" aria-hidden="true">${notes}</span>`,
+    iconSize: territory.jokerUsed ? [180, 84] : [124, 74],
+    iconAnchor: territory.jokerUsed ? [90, 42] : [62, 37],
+  });
+}
+
+function TerritoryAwardMarkers({ territories }: { territories: MapTerritory[] }) {
+  return <Pane name="daily-territory-awards" style={{ zIndex: 430, pointerEvents: 'none' }}>
+    {territories.filter((territory) => territory.baseAward && territory.baseAward > 0).map((territory) => {
+      const location = pointOnFeature(territory.geometry).geometry.coordinates;
+      const icon = banknoteIcon(territory);
+      if (!icon) return null;
+      return <Marker key={`award-${territory.id}`} position={[location[1], location[0]]} icon={icon} interactive={false} keyboard={false} />;
+    })}
+  </Pane>;
+}
 
 function FocusMapOnTerritory({ focusedId, territories }: { focusedId: string|null; territories: MapTerritory[] }) {
   const map = useMap();
@@ -233,13 +280,15 @@ function FitOutline({ outline, focusedId, territories }: { outline: FeatureColle
 
 export default function DailyLeafletMap({ outline, territories, selectedId, focusedId = selectedId, onSelect }: Props) {
   const [tileFailed, setTileFailed] = useState(false);
+  const selectedIdRef = useRef(selectedId);
+  useEffect(() => { selectedIdRef.current = selectedId; }, [selectedId]);
   // Esri Dark Gray Base keeps the map quiet so the colorful quiz territories
   // and pins stand out, while retaining the Leaflet overlays and interactions.
   const tileUrl = process.env.NEXT_PUBLIC_MAP_TILE_URL || 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}';
   const tileMaxZoom = Number(process.env.NEXT_PUBLIC_MAP_TILE_MAX_ZOOM || 19);
   const features = useMemo<FeatureCollection>(() => ({
     type: 'FeatureCollection',
-    features: territories.map((territory) => ({ type: 'Feature', properties: { territoryId: territory.id, color: territory.color, status: territory.status, cityName: territory.cityName, label: territory.label }, geometry: territory.geometry } as Feature)),
+    features: territories.map((territory) => ({ type: 'Feature', properties: { territoryId: territory.id, color: territory.color, status: territory.status, cityName: territory.cityName, label: territory.label, baseAward: territory.baseAward, jokerUsed: territory.jokerUsed }, geometry: territory.geometry } as Feature)),
   }), [territories]);
   const countryOutline = useMemo<FeatureCollection>(() => ({
     type: 'FeatureCollection',
@@ -258,17 +307,22 @@ export default function DailyLeafletMap({ outline, territories, selectedId, focu
       <ObserveMapSize />
       <FocusMapOnTerritory focusedId={focusedId} territories={territories} />
       <TileLayer url={tileUrl} maxZoom={Number.isInteger(tileMaxZoom) ? tileMaxZoom : 19} eventHandlers={{ tileerror: () => setTileFailed(true), tileload: () => setTileFailed(false) }} />
-      <GeoJSON key={features.features.map((feature) => `${feature.properties?.territoryId}-${feature.properties?.status}-${feature.properties?.color}`).join('|')} data={features} style={(feature) => {
+      <GeoJSON key={features.features.map((feature) => `${feature.properties?.territoryId}-${feature.properties?.status}-${feature.properties?.color}-${feature.properties?.baseAward}-${feature.properties?.jokerUsed}`).join('|')} data={features} style={(feature) => {
         const territory = byId.get(String(feature?.properties?.territoryId));
-        const unplayed = territory?.status === 'UNPLAYED';
-        const active = territory?.status === 'ACTIVE';
-        return { color: '#f4f4f4', opacity: 0.94, weight: active ? 3 : selectedId === territory?.id ? 2.75 : 2, dashArray: '7 5', lineCap: 'butt', fillColor: unplayed ? '#c5ccd7' : active ? '#C5A059' : territory?.color ?? '#737985', fillOpacity: unplayed ? 0.38 : active ? 0.36 : 0.52 };
+        const selected = selectedId === territory?.id;
+        const hasReward = Boolean(territory?.baseAward && territory.baseAward > 0);
+        return { color: selected ? '#e8c879' : hasReward ? '#f5f0e2' : '#f0b5b8', opacity: 0.98, weight: selected ? 3.25 : territory?.status === 'ACTIVE' ? 2.75 : 1.8, lineCap: 'round', lineJoin: 'round', fillColor: hasReward ? banknoteBackgroundColor(territory?.baseAward ?? null) : noRewardColor, fillOpacity: hasReward ? 0.72 : 0.9 };
       }} onEachFeature={(feature, layer) => {
         const id = String(feature.properties?.territoryId ?? '');
-        const status = feature.properties?.status;
-        const hoverOpacity = status === 'UNPLAYED' ? 0.45 : status === 'ACTIVE' ? 0.42 : 0.58;
-        layer.on({ click: () => id && onSelect(id), mouseover: (event) => event.target.setStyle({ weight: status === 'ACTIVE' ? 3.5 : selectedId === id ? 3 : 2.5, fillOpacity: hoverOpacity }), mouseout: (event) => event.target.setStyle({ weight: status === 'ACTIVE' ? 3 : selectedId === id ? 2.75 : 2, fillOpacity: status === 'UNPLAYED' ? 0.38 : status === 'ACTIVE' ? 0.36 : 0.52 }) });
+        const territory = byId.get(id);
+        const hasReward = Boolean(territory?.baseAward && territory.baseAward > 0);
+        layer.on({
+          click: () => id && onSelect(id),
+          mouseover: (event) => event.target.setStyle({ weight: selectedIdRef.current === id ? 3.5 : 2.8, color: '#e8c879' }),
+          mouseout: (event) => event.target.setStyle({ weight: selectedIdRef.current === id ? 3.25 : territory?.status === 'ACTIVE' ? 2.75 : 1.8, color: selectedIdRef.current === id ? '#e8c879' : hasReward ? '#f5f0e2' : '#f0b5b8' }),
+        });
       }} />
+      <TerritoryAwardMarkers territories={territories} />
       <CurvedQuizRoute territories={territories} />
       <GeoJSON data={countryOutline} style={{ color: '#f4f4f4', opacity: 0.94, weight: 2.5, fillOpacity: 0 }} interactive={false} />
       <TerritoryMarkers territories={territories} selectedId={selectedId} onSelect={onSelect} />
