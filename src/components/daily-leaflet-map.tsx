@@ -12,7 +12,7 @@ type QuizRouteSegment = { id: string; positions: L.LatLng[]; completed: boolean 
 type QuizRouteStop = { id: string; position: L.LatLng; status: MapTerritory['status'] };
 type QuizRoute = { segments: QuizRouteSegment[]; stops: QuizRouteStop[] };
 
-function FocusMapOnTerritory({ focusedId, outline, territories }: { focusedId: string|null; outline: FeatureCollection; territories: MapTerritory[] }) {
+function FocusMapOnTerritory({ focusedId, territories }: { focusedId: string|null; territories: MapTerritory[] }) {
   const map = useMap();
   const previousFocus = useRef<string|null>(focusedId);
   const territory = territories.find(({ id }) => id === focusedId);
@@ -20,21 +20,17 @@ function FocusMapOnTerritory({ focusedId, outline, territories }: { focusedId: s
   const longitude = territory?.longitude;
   useEffect(() => {
     if (previousFocus.current === focusedId) return;
-    const previouslyFocused = previousFocus.current;
     previousFocus.current = focusedId;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (focusedId && latitude !== undefined && longitude !== undefined) {
-      const targetZoom = Math.max(map.getZoom(), 8.2);
-      map.flyTo([latitude, longitude], Math.min(targetZoom, map.getMaxZoom()), {
+      // Recenter only: choosing a city must not alter the user's zoom level.
+      map.flyTo([latitude, longitude], map.getZoom(), {
         animate: !reducedMotion,
-        duration: reducedMotion ? 0 : 1.15,
+        duration: reducedMotion ? 0 : 0.65,
         easeLinearity: 0.2,
       });
-    } else if (!focusedId && previouslyFocused) {
-      const bounds = L.geoJSON(outline).getBounds();
-      if (bounds.isValid()) map.flyToBounds(bounds.pad(0.12), { animate: !reducedMotion, duration: reducedMotion ? 0 : 0.9, easeLinearity: 0.2 });
     }
-  }, [focusedId, latitude, longitude, map, outline]);
+  }, [focusedId, latitude, longitude, map]);
   return null;
 }
 
@@ -57,6 +53,14 @@ function ObserveMapSize() {
     };
   }, [map]);
   return null;
+}
+
+function MapZoomControls() {
+  const map = useMap();
+  return <div className="daily-map-zoom-controls" aria-label="Kontrole zumiranja mape">
+    <button type="button" aria-label="Uvećaj mapu" onClick={() => map.zoomIn()}><span aria-hidden="true">+</span></button>
+    <button type="button" aria-label="Umanji mapu" onClick={() => map.zoomOut()}><span aria-hidden="true">−</span></button>
+  </div>;
 }
 
 function buildCurvedRoute(map: L.Map, territories: MapTerritory[]): QuizRoute {
@@ -249,10 +253,10 @@ export default function DailyLeafletMap({ outline, territories, selectedId, focu
   const byId = useMemo(() => new Map(territories.map((territory) => [territory.id, territory])), [territories]);
 
   return <div className="daily-map-canvas" aria-label="Interaktivna mapa dnevnih teritorija">
-    <MapContainer center={[44.0238466, 20.91029825]} zoom={6} minZoom={6} maxZoom={11} dragging={false} scrollWheelZoom={false} doubleClickZoom={false} touchZoom={false} boxZoom={false} keyboard={false} zoomControl={false} attributionControl={false} fadeAnimation={false} maxBoundsViscosity={0.7}>
+    <MapContainer center={[44.0238466, 20.91029825]} zoom={6} minZoom={6} maxZoom={11} dragging={true} scrollWheelZoom={false} doubleClickZoom={false} touchZoom={true} boxZoom={false} keyboard={false} zoomControl={false} attributionControl={false} fadeAnimation={false} maxBoundsViscosity={0.7}>
       <FitOutline outline={outline} focusedId={focusedId} territories={territories} />
       <ObserveMapSize />
-      <FocusMapOnTerritory focusedId={focusedId} outline={outline} territories={territories} />
+      <FocusMapOnTerritory focusedId={focusedId} territories={territories} />
       <TileLayer url={tileUrl} maxZoom={Number.isInteger(tileMaxZoom) ? tileMaxZoom : 19} eventHandlers={{ tileerror: () => setTileFailed(true), tileload: () => setTileFailed(false) }} />
       <GeoJSON key={features.features.map((feature) => `${feature.properties?.territoryId}-${feature.properties?.status}-${feature.properties?.color}`).join('|')} data={features} style={(feature) => {
         const territory = byId.get(String(feature?.properties?.territoryId));
@@ -268,6 +272,7 @@ export default function DailyLeafletMap({ outline, territories, selectedId, focu
       <CurvedQuizRoute territories={territories} />
       <GeoJSON data={countryOutline} style={{ color: '#f4f4f4', opacity: 0.94, weight: 2.5, fillOpacity: 0 }} interactive={false} />
       <TerritoryMarkers territories={territories} selectedId={selectedId} onSelect={onSelect} />
+      <MapZoomControls />
     </MapContainer>
     {tileFailed && <div className="map-tile-fallback" role="status">Kartografski sloj trenutno nije dostupan. Prikazujemo teritorije i gradove na neutralnoj podlozi.</div>}
   </div>;

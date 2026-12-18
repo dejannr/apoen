@@ -1,5 +1,5 @@
 'use client';
-import { ArrowRight, ChevronDown } from '@untitledui/icons';
+import { ArrowRight, XClose } from '@untitledui/icons';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -167,12 +167,11 @@ export default function QuizAttempt({ attemptId: routeAttemptId, embedded = fals
   const resultTone = unanswered ? '' : isCorrect ? 'good' : 'bad';
   const Root = embedded ? 'section' : 'main';
   return <Root className={embedded ? 'quiz-attempt-embedded' : undefined} aria-label={embedded ? 'Aktivno pitanje' : undefined}>
-    {embedded && <header className="quiz-attempt-panel-header"><div><p className="eyebrow">PITANJE {String(snapshot.position).padStart(2, '0')} / 08{finished ? ' · REZULTAT' : ''}</p><h2 tabIndex={-1}>{cityName || snapshot.title}</h2></div><span className={`quiz-attempt-clock${!finished && seconds < 10 ? ' urgent' : ''}`}>{finished ? `${money.format(snapshot.result?.payout ?? resultAmount)} RSD` : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`}</span></header>}
+    {embedded && <header className="quiz-attempt-panel-header"><div><p className="eyebrow">PITANJE {String(snapshot.position).padStart(2, '0')} / 08{finished ? ' · REZULTAT' : ''}</p><h2 tabIndex={-1}>{cityName || snapshot.title}</h2></div><div className="quiz-attempt-header-actions"><span className={`quiz-attempt-clock${!finished && seconds < 10 ? ' urgent' : ''}`}>{finished ? `${money.format(snapshot.result?.payout ?? resultAmount)} RSD` : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`}</span>{!finished && <button className="quiet abandon-question" type="button" disabled={busy} onClick={() => { setLeaveDestination(null); setLeaveWarning(true); }}><XClose aria-hidden="true"/><span>Odustani</span></button>}</div></header>}
     <div className="gamehead"><span>{snapshot.position}. pitanje · {snapshot.title}</span><strong className={!finished && seconds < 10 ? 'urgent' : ''}>{finished ? `${money.format(snapshot.result?.payout ?? resultAmount)} RSD` : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`}</strong></div>
     <section className={`panel question-card${finished ? ' question-finished' : ''}`}>
       <p className="eyebrow">{gameModeLabel(mode)}{finished ? ' · REZULTAT' : ''}</p>
       <h1 className="gameprompt">{snapshot.prompt}</h1>
-      {!finished && <details className="reward-ladder"><summary>Pregled nagrada<ChevronDown className="ui-icon disclosure-icon" aria-hidden="true" /></summary><ul>{snapshot.rewardLadder.map((step, index) => <li key={`${step.label}-${index}`}><span>{step.label}</span><strong>{money.format(step.reward)} RSD</strong></li>)}</ul></details>}
       {mode === 'EDGE' && <p>{finished ? 'Ciljani zbir' : 'Cilj'}: <strong>{String(config.target)} {String(config.unit ?? '')}</strong></p>}
 
       {finished && mode === 'CONFIDENCE' && <div className="options" aria-label="Odgovori i tačnost">{snapshot.options.map((option) => {
@@ -214,15 +213,15 @@ export default function QuizAttempt({ attemptId: routeAttemptId, embedded = fals
       {!finished && mode === 'HIGH_LOW' && <><div className="options"><div className="option chosen">{snapshot.options[0]?.label}</div></div><div className="controls"><button disabled={busy} onClick={() => void act('COMPARE', { choice: 'GREATER', step: snapshot.step })}>Veće</button><button disabled={busy} onClick={() => void act('COMPARE', { choice: 'LESS', step: snapshot.step })}>Manje</button></div></>}
       {!finished && mode === 'EDGE' && <p>Izabrano {picked.length} / {String(config.pickCount)}</p>}
       {!finished && (mode === 'EDGE' || mode === 'CONFIDENCE') && <button className="button" disabled={busy || picked.length === 0 || (mode === 'EDGE' && picked.length !== Number(config.pickCount))} onClick={() => void act('SUBMIT_SELECTION', { optionIds: picked })}>Potvrdi odgovor</button>}
-      {!finished && (mode === 'ORDER' || mode === 'HIGH_LOW') && <div className="controls"><span>{snapshot.step} tačnih · potencijalno {money.format(snapshot.potentialReward)} RSD</span><button disabled={busy || !snapshot.canCashOut} onClick={() => void act('CASH_OUT')}>Uzmi novac</button></div>}
-      {!finished && <button className="quiet" disabled={busy} onClick={() => { setLeaveDestination(null); setLeaveWarning(true); }}>Odustani</button>}
+      {!finished && (mode === 'ORDER' || mode === 'HIGH_LOW') && <div className="quiz-cashout-panel"><div className="quiz-cashout-copy"><span>{snapshot.step} tačnih odgovora</span><small>Potencijalna nagrada</small><strong>{money.format(snapshot.potentialReward)} <small>RSD</small></strong></div><button className="quiz-cashout-button" disabled={busy || !snapshot.canCashOut} onClick={() => void act('CASH_OUT')}>Uzmi novac <ArrowRight aria-hidden="true"/></button></div>}
+      {!finished && !embedded && <button className="quiet" disabled={busy} onClick={() => { setLeaveDestination(null); setLeaveWarning(true); }}>Odustani</button>}
       {message && <p role="alert">{message}</p>}
 
       {finished && <div className={`inline-result ${resultTone}`} role="status">
         <div><strong className="inline-result-title">{resultMessage}</strong><span>Osvojeno: {money.format(snapshot.result?.payout ?? resultAmount)} RSD</span></div>
         {snapshot.result?.jokerUsed && <p className="joker-active">Džoker · nagrada ×{snapshot.result.jokerMultiplier ?? 2}</p>}
         <RewardReveal amount={resultAmount} count={snapshot.result?.jokerUsed ? snapshot.result.jokerMultiplier ?? 2 : 1} />
-        {embedded || snapshot.mapGame ? <button className="button button-with-icon" type="button" onClick={() => embedded ? onMapExit?.() : router.push('/kviz')}>{snapshot.position < 8 ? 'Nazad na mapu' : 'Završi kviz'}<ArrowRight className="ui-icon" aria-hidden="true" /></button> : <Link className="button button-with-icon" href="/kviz">{snapshot.position < 8 ? 'Dalje' : 'Pogledaj konačan rezultat'}<ArrowRight className="ui-icon" aria-hidden="true" /></Link>}
+        {embedded ? <button className="button button-with-icon" type="button" onClick={() => onMapExit?.()}>Dalje<ArrowRight className="ui-icon" aria-hidden="true" /></button> : snapshot.mapGame ? <button className="button button-with-icon" type="button" onClick={() => router.push('/kviz')}>{snapshot.position < 8 ? 'Dalje' : 'Završi kviz'}<ArrowRight className="ui-icon" aria-hidden="true" /></button> : <Link className="button button-with-icon" href="/kviz">{snapshot.position < 8 ? 'Dalje' : 'Pogledaj konačan rezultat'}<ArrowRight className="ui-icon" aria-hidden="true" /></Link>}
       </div>}
     </section>
     {leaveWarning && <div className="leave-backdrop"><section className="leave-dialog" role="dialog" aria-modal="true" aria-labelledby="leave-title">
